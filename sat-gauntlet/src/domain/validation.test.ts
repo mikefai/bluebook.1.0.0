@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { validateExam, validateExamSet, validateQuestion } from './validation';
+import type { Exam, Question } from './types';
+import { validExam, validQuestion, validSprQuestion } from '../test/fixtures';
+
+function replaceFirstQuestion(
+  exam: Exam,
+  predicate: (question: Question) => boolean,
+  patch: Record<string, unknown>,
+): Exam {
+  let replaced = false;
+  const questions = exam.questions.map((question) => {
+    if (!replaced && predicate(question)) {
+      replaced = true;
+      return { ...question, ...patch } as Question;
+    }
+    return question;
+  });
+
+  expect(replaced, 'the fixture mutation must find a target question').toBe(true);
+  return { ...exam, questions };
+}
+
+function expectBlockingCode(report: ReturnType<typeof validateExam>, code: string): void {
+  expect(report.passed).toBe(false);
+  expect(report.blocking.some((issue) => issue.code === code)).toBe(true);
+}
+
+describe('adversarial SAT exam validation', () => {
+  it('accepts the valid five-section quota fixture', () => {
+    expect(validateExam(validExam()).passed).toBe(true);
+    expect(validateQuestion(validQuestion())).toEqual([]);
+    expect(validateQuestion(validSprQuestion())).toEqual([]);
+  });
+
+  it('blocks a module with the wrong question count', () => {
+    const exam = validExam();
+    const shortened = { ...exam, questions: exam.questions.slice(1) };
+
+    expectBlockingCode(validateExam(shortened), 'MODULE_COUNT');
+  });
+
+  it('blocks a question with an unknown section domain', () => {
+    const exam = validExam();
+    const invalidDomain = replaceFirstQuestion(
+      exam,
+      (question) => question.section === 'reading-writing',
+      { domain: 'literature-analysis' },
+    );
+
+    expectBlockingCode(validateExam(invalidDomain), 'UNKNOWN_DOMAIN');
+  });
+
+  it('blocks a Reading and Writing passage with 151 words', () => {
+    const exam = validExam();
+    const longPassage = Array.from({ length: 151 }, (_, index) => `word${index + 1}`).join(' ');
+    const invalid = replaceFirstQuestion(
+      exam,
+      (question) => question.section === 'reading-writing',
+      { passage: longPassage },
+    );
+
+    expectBlockingCode(validateExam(invalid), 'PASSAGE_WORD_COUNT');
+  });
+
+  it('blocks a multiple-choice item missing a wrong-option rationale', () => {
+    const exam = validExam();
+    const invalid = replaceFirstQuestion(
+      exam,
+      (question) => question.section === 'reading-writing',
+      { distractorRationales: {} },
+    );
+
+    expectBlockingCode(validateExam(invalid), 'MISSING_DISTRACTOR_RATIONALE');
+  });
+
+  it('blocks raw input that supplies two answer keys', () => {
+    const multipleKeys = {
+      ...validQuestion(),
+      correctAnswer: ['A', 'C'],
+    };
+    const issues = validateQuestion(multipleKeys);
+
+    expect(issues.some((issue) => issue.code === 'MULTIPLE_ANSWER_KEYS' && issue.severity === 'blocking'))
+      .toBe(true);
+  });
+
+  it('blocks an SPR answer that is outside the accepted numeric syntax', () => {
+    const exam = validExam();
+    const invalid = replaceFirstQuestion(
+      exam,
+      (question) => question.format === 'spr',
+      { acceptedAnswers: ['not-a-number'] },
+    );
+
+    expectBlockingCode(validateExam(invalid), 'INVALID_SPR_SYNTAX');
+  });
+
+  it('blocks a Reading and Writing subject quota mutation', () => {
+    const exam = validExam();
+    const invalid = replaceFirstQuestion(
+      exam,
+      (question) => question.section === 'reading-writing' && question.subject === 'science',
+      { subject: 'literature' },
+    );
+
+    expectBlockingCode(validateExam(invalid), 'RW_SUBJECT_QUOTA');
+  });
+
+  it('blocks a Reading and Writing domain quota mutation', () => {
+    const exam = validExam();
+    const invalid = replaceFirstQuestion(
+      exam,
+      (question) => question.section === 'reading-writing' && question.domain === 'craft-and-structure',
+      { domain: 'information-and-ideas' },
+    );
+
+    expectBlockingCode(validateExam(invalid), 'RW_DOMAIN_QUOTA');
+  });
+
+  it('blocks an exam with only 39 very-hard questions', () => {
+    const exam = validExam();
+    let changed = 0;
+    const questions = exam.questions.map((question) => {
+      if (changed < 59) {
+        changed += 1;
+        return { ...question, difficulty: 'hard' as const };
+      }
+      return question;
+    });
+
+    expect(changed).toBe(59);
+    expectBlockingCode(validateExam({ ...exam, questions }), 'VERY_HARD_QUOTA');
+  });
+
+  it('blocks MC answer distributions whose largest and smallest counts differ by more than one', () => {
+    const exam = validExam();
+    const skewedKeys = 'BCAADCADACBCDCDBDDACAABDABBCBDBDCBDBBCDDACBCABADBDBCABCADBBCADCABAACACDCBDBAADCBACDADCA';
+    let mcIndex = 0;
+    const questions = exam.questions.map((question) => {
+      if (question.format !== 'mc') return question;
+      const correctAnswer = skewedKeys[mcIndex]! as 'A' | 'B' | 'C' | 'D';
+      mcIndex += 1;
+      return { ...question, correctAnswer } as Question;
+    });
+
+    expect(mcIndex).toBe(87);
+    const report = validateExam({ ...exam, questions });
+    expectBlockingCode(report, 'ANSWER_DISTRIBUTION');
+    expect(report.blocking.some((entry) => entry.code === 'ANSWER_STREAK' || entry.code === 'ANSWER_CYCLE'))
+      .toBe(false);
+  });
+
+  it('blocks a three-answer-letter streak', () => {
+    const exam = validExam();
+    let mcIndex = 0;
+    const questions = exam.questions.map((question) => {
+      if (question.format !== 'mc') return question;
+      const correctAnswer = mcIndex < 3 ? 'A' : question.correctAnswer;
+      mcIndex += 1;
+      return { ...question, correctAnswer } as Question;
+    });
+
+    expect(validateExam({ ...exam, questions }).blocking.some((issue) => issue.code === 'ANSWER_STREAK'))
+      .toBe(true);
+  });
+
+  it('blocks a repeated four-letter answer cycle', () => {
+    const exam = validExam();
+    const cycle = ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D'] as const;
+    let mcIndex = 0;
+    const questions = exam.questions.map((question) => {
+      if (question.format !== 'mc') return question;
+      const correctAnswer = mcIndex < cycle.length ? cycle[mcIndex]! : question.correctAnswer;
+      mcIndex += 1;
+      return { ...question, correctAnswer } as Question;
+    });
+
+    expectBlockingCode(validateExam({ ...exam, questions }), 'ANSWER_CYCLE');
+  });
+
+  it('blocks repeated question IDs', () => {
+    const exam = validExam();
+    const duplicateId = exam.questions[0]!.id;
+    const invalid = replaceFirstQuestion(
+      exam,
+      (question) => question.id === exam.questions[1]!.id,
+      { id: duplicateId },
+    );
+
+    expectBlockingCode(validateExam(invalid), 'DUPLICATE_QUESTION_ID');
+  });
+
+  it('blocks exact normalized passage-and-stem duplicates across an exam set', () => {
+    const first = validExam(11);
+    const second = validExam(12);
+    const firstContent = replaceFirstQuestion(first, () => true, {
+      passage: 'A careful study found a shift in the river current.',
+      stem: 'Which conclusion is supported by the passage?',
+    });
+    const secondContent = replaceFirstQuestion(second, () => true, {
+      passage: 'a CAREFUL study found a shift in the river current',
+      stem: 'Which conclusion is supported by the passage.',
+    });
+
+    expectBlockingCode(validateExamSet([firstContent, secondContent]), 'DUPLICATE_CONTENT');
+  });
+});
