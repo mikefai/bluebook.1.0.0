@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "protectedRootFiles": [
+    "index.html",
+    "serve_app.js",
+    "verify_app.js",
+    "solve_all_tests.js",
+    "tests_challenger_2.js",
+    "test_challenger_fix_2.js",
+    "test_ui_a11y_challenger2.js"
+  ],
+  "files": {
+    "challenge_tests/adversarial_deep_dive.js": "c45288b31be17c28038726a930a93e0a774ff38efd14f450a9ccf12ca02600ed",
+    "challenge_tests/analyze_babel.js": "04a8df1ff797ba14897f731d98872c5d29ee33e0490bff6be5e7a56106f58727",
+    "challenge_tests/challenge_results.json": "d1d4dc7a568beea4a935ee240b68b40342939aba10d2c2ec88a97c4bf1754775",
+    "challenge_tests/extract_functions.js": "884ae7b2aa75088dd3f95dc27c0c564ecdda3a141eb21d881d671f3e636e0ec6",
+    "challenge_tests/find_calls.js": "273de3bc24a349ca13561c1db76f60a22c95c9aacf4fde0a375628410b9c40b4",
+    "challenge_tests/inspect_gridins.js": "53ead41c49f294cb6d3dfdbf456ca337e0acf5b9e8537dd5825e10c378551afb",
+    "challenge_tests/inspect_index.js": "ead9cb3038b850ce96ee1536fecfa65bedfe12b60a7c0f3cb788a5aeca09efa8",
+    "challenge_tests/run_all_challenges.js": "24d5991cf9b7503a094a1ac74a13b5b5d0dae7b584f6e221cf1b5c1c2e29b35b",
+    "challenge_tests/test_adversarial_invariants.js": "117bf12c87218100f258b4b7b192872259c37e033905449cc2f67f87be0a2f2e",
+    "challenge_tests/test_gridin.js": "d06fd7c3ebb5cc4dd58e5dae312c870b3acd733cc4cf72ede3cf33f180bd917d",
+    "challenge_tests/test_mock1_data.js": "62653f5f62261fe7ea0970493e8dcdca62383a79a620a856586497380cee57cf",
+    "challenge_tests/test_scoring.js": "9bf14edcd9e5a4dd2d096c40b1d7bcd58087988c2c0d09da216d826846cc1846",
+    "index.html": "f44e37780ff0a0bc15206050e5372c10ede58dc7d199a31b6bec7e23063d69ce",
+    "serve_app.js": "4974c99592f607979f45479c876523c7fc9da88a72bf90fd933f5f3e3ff45bd9",
+    "solve_all_tests.js": "84f440b301431db3497860cf34c5bad70b7eb134a97d6c63b4a0d82594091b7c",
+    "test_challenger_fix_2.js": "b7bc8797afb05ce098bbcecb3e505abb4972575876b20b6693e7fc31b05fbc86",
+    "test_ui_a11y_challenger2.js": "59be59b6e7d9f8df7d2cc556c2772d24937bdad56859aa0847e9d7995b4dddea",
+    "tests_challenger_2.js": "42b03a0576545fde9b282ed1208c32afde25c5cbf03da010d1ae166099810c1d",
+    "verify_app.js": "5c660a82ac7cee714941ee9489854047b780910eade078f7c8aa3c540e12580f"
+  }
+}
