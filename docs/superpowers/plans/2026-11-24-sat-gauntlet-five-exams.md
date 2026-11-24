@@ -1217,6 +1217,7 @@ git commit -m "test: cover gauntlet browser workflows"
 **Files:**
 - Create: `sat-gauntlet/README.md`
 - Create: `sat-gauntlet/reports/final-verification.md`
+- Create: `sat-gauntlet/src/app/documentation.test.ts`
 - Modify: `sat-gauntlet/package.json` only if the final `check` composition is incomplete
 
 **Interfaces:**
