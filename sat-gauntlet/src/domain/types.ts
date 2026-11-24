@@ -113,7 +113,7 @@ export interface ExamSummary {
   readonly questionCount: number;
 }
 
-export type AttemptAnswers = Readonly<Record<string, string>>;
+export type AttemptAnswers = Readonly<Record<string, string | undefined>>;
 
 export interface AccuracySummary {
   readonly correct: number;
@@ -122,6 +122,7 @@ export interface AccuracySummary {
 }
 
 export interface AttemptResult {
+  readonly answers: AttemptAnswers;
   readonly raw: {
     readonly readingWriting: number;
     readonly math: number;

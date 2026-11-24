@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { EXAM_BLUEPRINT, EXAM_CATALOG, EXAM_IDS } from './blueprint';
+import type { AttemptAnswers, AttemptResult } from './types';
 
 describe('five-exam blueprint', () => {
   it('defines the exact fixed-form exam catalog and quotas', () => {
@@ -26,5 +27,22 @@ describe('five-exam blueprint', () => {
     expect(
       EXAM_CATALOG.every(({ label }) => label === 'Advanced fixed-form practice.'),
     ).toBe(true);
+  });
+
+  it('models sparse answers and preserves them in attempt results', () => {
+    const answers: AttemptAnswers = {};
+    const omittedResponse = answers['not-submitted'];
+    expectTypeOf(omittedResponse).toEqualTypeOf<string | undefined>();
+
+    const result = {
+      answers,
+      raw: { readingWriting: 0, math: 0, total: 0 },
+      omitted: 1,
+      domainAccuracy: {},
+      skillAccuracy: {},
+      pacing: { secondsByQuestion: {}, totalSeconds: 0, averageSeconds: 0 },
+    } satisfies AttemptResult;
+    expectTypeOf<AttemptResult['answers']>().toEqualTypeOf<AttemptAnswers>();
+    expect(result.answers).toBe(answers);
   });
 });
