@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateExam, validateExamSet, validateQuestion } from './validation';
+import { tokenTrigramJaccard } from './similarity';
 import type { Exam, Question } from './types';
 import { validExam, validQuestion, validSprQuestion } from '../test/fixtures';
 
@@ -321,10 +322,130 @@ describe('adversarial SAT exam validation', () => {
     const base = validQuestion();
     const question = {
       ...base,
-      choices: { ...base.choices, A: '17', B: ' 17. ' },
+      choices: { ...base.choices, A: '  17  ', B: '17' },
     };
 
     expect(validateQuestion(question).some((entry) => entry.code === 'DUPLICATE_CHOICE_TEXT'))
       .toBe(true);
+  });
+
+  it('blocks near-duplicate passages inside one exam even when stems differ', () => {
+    const exam = validExam();
+    const rwQuestions = exam.questions.filter((question) => question.section === 'reading-writing');
+    const first = rwQuestions[0]!;
+    const second = rwQuestions[1]!;
+    const firstPassage = 'Across several seasons coastal marshes recovered slowly after restoration while researchers tracked sediment plants insects and bird populations to compare each year under changing tides.';
+    const editedPassage = 'Across several seasons coastal marshes recovered slowly after restoration while researchers tracked sediment plants insects and bird populations to compare each year under changing waves.';
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) {
+        return { ...question, passage: firstPassage, stem: 'What pattern emerged in the field measurements for location A during the final year?' };
+      }
+      if (question.id === second.id) {
+        return { ...question, passage: editedPassage, stem: 'Which factor best explains the monitoring team’s revised conclusion?' };
+      }
+      return question;
+    });
+
+    expect(first.stem).not.toBe(second.stem);
+    expect(tokenTrigramJaccard(firstPassage, editedPassage)).toBeGreaterThanOrEqual(0.78);
+    expectBlockingCode(validateExam({ ...exam, questions }), 'RW_PASSAGE_SIMILARITY');
+  });
+
+  it('blocks near-duplicate passages across an exam set', () => {
+    const first = validExam(11);
+    const second = validExam(12);
+    const firstContent = replaceFirstQuestion(first, (question) => question.section === 'reading-writing', {
+      passage: 'Across several seasons coastal marshes recovered slowly after restoration while researchers tracked sediment plants insects and bird populations to compare each year under changing tides.',
+      stem: 'What pattern emerged in the field measurements for location A during the final year?',
+    });
+    const secondContent = replaceFirstQuestion(second, (question) => question.section === 'reading-writing', {
+      passage: 'Across several seasons coastal marshes recovered slowly after restoration while researchers tracked sediment plants insects and bird populations to compare each year under changing waves.',
+      stem: 'Which factor best explains the monitoring team’s revised conclusion?',
+    });
+
+    expectBlockingCode(validateExamSet([firstContent, secondContent]), 'RW_PASSAGE_SIMILARITY');
+  });
+
+  it('blocks a number-swapped Math template with variable t', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Solve 2t + 3 = 11 for t.' };
+      if (question.id === second.id) return { ...question, stem: 'Solve 4t + 5 = 21 for t.' };
+      return question;
+    });
+
+    expectBlockingCode(validateExam({ ...exam, questions }), 'MATH_TEMPLATE_REUSE');
+  });
+
+  it('blocks duplicate punctuation-only displayed choices', () => {
+    const base = validQuestion();
+    const question = { ...base, choices: { ...base.choices, A: ',', B: ',' } };
+
+    expect(validateQuestion(question).some((entry) => entry.code === 'DUPLICATE_CHOICE_TEXT'))
+      .toBe(true);
+  });
+
+  it('keeps a leading negative sign when comparing displayed choices', () => {
+    const base = validQuestion();
+    const question = { ...base, choices: { ...base.choices, A: '-3', B: '3' } };
+
+    expect(validateQuestion(question).some((entry) => entry.code === 'DUPLICATE_CHOICE_TEXT'))
+      .toBe(false);
+  });
+
+  it('keeps punctuation distinctions between displayed choices', () => {
+    const base = validQuestion();
+    const question = { ...base, choices: { ...base.choices, A: 'however,', B: 'however;' } };
+
+    expect(validateQuestion(question).some((entry) => entry.code === 'DUPLICATE_CHOICE_TEXT'))
+      .toBe(false);
+  });
+
+  it('does not equate math templates with different operators or relations', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Solve 2x + 3 = 11 for x.' };
+      if (question.id === second.id) return { ...question, stem: 'Solve 4x / 5 < 21 for x.' };
+      return question;
+    });
+
+    expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
+  it('preserves power structure in Math templates', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Solve 2x ^ 2 = 11 for x.' };
+      if (question.id === second.id) return { ...question, stem: 'Solve 4x 5 = 21 for x.' };
+      return question;
+    });
+
+    expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
+  it('preserves unary signs in Math templates', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Solve -2t + 3 = 11 for t.' };
+      if (question.id === second.id) return { ...question, stem: 'Solve 4t + 5 = 21 for t.' };
+      return question;
+    });
+
+    expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
   });
 });

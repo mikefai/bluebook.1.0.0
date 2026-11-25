@@ -10,6 +10,18 @@ export interface SimilarityFinding {
   readonly message: string;
 }
 
+export interface SimilarityTextInput {
+  readonly id: string;
+  readonly text: string;
+}
+
+export interface SimilarityTextPair {
+  readonly idA: string;
+  readonly idB: string;
+  readonly similarity: number;
+  readonly exact: boolean;
+}
+
 const SAT_STEM_BOILERPLATE: readonly RegExp[] = [
   /\bwhich choice (?:most logically completes|best completes) the text(?: with the most logical and precise word or phrase)?\b/g,
   /\bwhich choice completes the text with the most logical and precise word or phrase\b/g,
@@ -84,6 +96,39 @@ export function tokenTrigramJaccard(a: string, b: string): number {
   return jaccardFromNormalized(normalizeSimilarityText(a), normalizeSimilarityText(b));
 }
 
+/** Compare a text set with normalized trigram sets prepared once per item. */
+export function findSimilarTextPairs(
+  items: readonly SimilarityTextInput[],
+  threshold = DEFAULT_SIMILARITY_THRESHOLD,
+): SimilarityTextPair[] {
+  if (!Array.isArray(items) || !Number.isFinite(threshold)) return [];
+
+  const prepared = items.map(({ id }, index) => {
+    const text = typeof items[index]?.text === 'string' ? items[index]!.text : '';
+    const normalized = normalizeSimilarityText(text);
+    return { id: typeof id === 'string' && id.trim() ? id : `text-${index + 1}`, normalized, trigrams: tokenTrigrams(normalized) };
+  });
+
+  const pairs: SimilarityTextPair[] = [];
+  for (let leftIndex = 0; leftIndex < prepared.length; leftIndex += 1) {
+    const left = prepared[leftIndex]!;
+    if (!left.normalized) continue;
+
+    for (let rightIndex = leftIndex + 1; rightIndex < prepared.length; rightIndex += 1) {
+      const right = prepared[rightIndex]!;
+      if (!right.normalized) continue;
+
+      const exact = left.normalized === right.normalized;
+      const similarity = exact ? 1 : jaccardFromTrigrams(left.trigrams, right.trigrams);
+      if (similarity >= threshold) {
+        pairs.push({ idA: left.id, idB: right.id, similarity, exact });
+      }
+    }
+  }
+
+  return pairs;
+}
+
 /** Find blocking cross-item similarities at or above the inclusive threshold. */
 export function findNearDuplicates(
   questions: readonly Question[],
@@ -91,36 +136,17 @@ export function findNearDuplicates(
 ): SimilarityFinding[] {
   if (!Array.isArray(questions) || !Number.isFinite(threshold)) return [];
 
-  const prepared = questions.map((question, index) => {
+  const texts = questions.map((question, index) => {
     const record = isRecord(question) ? question : {};
     const id = typeof record.id === 'string' && record.id.trim() ? record.id : `question-${index + 1}`;
-    const content = normalizedQuestionContent(question);
-    return { id, content, trigrams: tokenTrigrams(content) };
+    return { id, text: normalizedQuestionContent(question) };
   });
 
-  const findings: SimilarityFinding[] = [];
-  for (let leftIndex = 0; leftIndex < prepared.length; leftIndex += 1) {
-    const left = prepared[leftIndex]!;
-    if (!left.content) continue;
-
-    for (let rightIndex = leftIndex + 1; rightIndex < prepared.length; rightIndex += 1) {
-      const right = prepared[rightIndex]!;
-      if (!right.content) continue;
-
-      const similarity = left.content === right.content
-        ? 1
-        : jaccardFromTrigrams(left.trigrams, right.trigrams);
-      if (similarity >= threshold) {
-        findings.push({
-          questionIdA: left.id,
-          questionIdB: right.id,
-          similarity,
-          severity: 'blocking',
-          message: `Questions ${left.id} and ${right.id} have token-trigram similarity ${similarity.toFixed(4)} (threshold ${threshold}).`,
-        });
-      }
-    }
-  }
-
-  return findings;
+  return findSimilarTextPairs(texts, threshold).map(({ idA, idB, similarity }) => ({
+    questionIdA: idA,
+    questionIdB: idB,
+    similarity,
+    severity: 'blocking',
+    message: `Questions ${idA} and ${idB} have token-trigram similarity ${similarity.toFixed(4)} (threshold ${threshold}).`,
+  }));
 }

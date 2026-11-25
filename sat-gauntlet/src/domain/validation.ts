@@ -1,5 +1,7 @@
 import { EXAM_BLUEPRINT, EXAM_IDS } from './blueprint';
 import {
+  DEFAULT_SIMILARITY_THRESHOLD,
+  findSimilarTextPairs,
   findNearDuplicates,
   normalizeSimilarityText,
   normalizedQuestionContent,
@@ -51,7 +53,7 @@ const RW_SUBJECTS: readonly ReadingWritingSubject[] = [
   'literature',
 ];
 const NUMERIC_RESPONSE = /^-?(?:\d+(?:\.\d+)?|\.\d+|\d+\/\d+)$/u;
-const MATH_NUMERIC_LITERAL = /(?<![\p{L}\p{N}])(?:\d+(?:\.\d+)?|\.\d+)(?=$|[^\p{L}\p{N}]|[xyz](?![\p{L}\p{N}]))/giu;
+const MATH_NUMERIC_LITERAL = /(?<![\p{L}\p{N}])(?:\d+(?:\.\d+)?|\.\d+)(?=$|[^\p{L}\p{N}]|[\p{L}](?![\p{L}\p{N}]))/giu;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -65,10 +67,8 @@ function isText(value: unknown): value is string {
 
 function normalizeDisplayedChoiceText(value: string): string {
   return value
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+    .normalize('NFKC')
     .toLocaleLowerCase('en-US')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/gu, ' ');
 }
@@ -119,7 +119,16 @@ function normalizedMathTemplate(stem: unknown): string | undefined {
     numericLiteralCount += 1;
     return 'satnumber';
   });
-  return numericLiteralCount > 0 ? normalizeSimilarityText(withPlaceholders) : undefined;
+  if (numericLiteralCount === 0) return undefined;
+
+  return withPlaceholders
+    .normalize('NFKC')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('en-US')
+    .replace(/[^\p{L}\p{N}\p{Sm}\p{Sc}+\-*\/%^=<>:]+/gu, ' ')
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .replace(/\s*([\p{Sm}\p{Sc}+\-*\/%^=<>:])\s*/gu, '$1');
 }
 
 function isValidNumericResponse(value: unknown): value is string {
@@ -509,7 +518,8 @@ function validateExamObject(examInput: unknown, includeSimilarity = true): Valid
   }
 
   const exactContents = new Map<string, string>();
-  const rwPassages = new Map<string, string>();
+  const rwPassagesByContent = new Map<string, string>();
+  const rwPassageTexts: { id: string; text: string }[] = [];
   const mathTemplates = new Map<string, string>();
   for (const question of validQuestions) {
     const content = normalizedQuestionContent(question);
@@ -524,13 +534,16 @@ function validateExamObject(examInput: unknown, includeSimilarity = true): Valid
 
     if (question.section === 'reading-writing' && typeof question.passage === 'string') {
       const passage = normalizeSimilarityText(question.passage);
-      const previousPassageId = rwPassages.get(passage);
+      const previousPassageId = rwPassagesByContent.get(passage);
       if (passage && previousPassageId) {
         issues.push(
           issue('RW_PASSAGE_REUSE', `Question ${question.id} reuses a normalized Reading and Writing passage from ${previousPassageId}.`, question.id),
         );
       } else if (passage && question.id) {
-        rwPassages.set(passage, question.id);
+        rwPassagesByContent.set(passage, question.id);
+      }
+      if (passage) {
+        rwPassageTexts.push({ id: question.id, text: question.passage });
       }
     }
 
@@ -550,6 +563,17 @@ function validateExamObject(examInput: unknown, includeSimilarity = true): Valid
   if (includeSimilarity) {
     for (const finding of findNearDuplicates(validQuestions)) {
       issues.push(issue('SIMILARITY_THRESHOLD', finding.message, finding.questionIdA));
+    }
+    for (const pair of findSimilarTextPairs(rwPassageTexts, DEFAULT_SIMILARITY_THRESHOLD)) {
+      if (!pair.exact) {
+        issues.push(
+          issue(
+            'RW_PASSAGE_SIMILARITY',
+            `Passages for ${pair.idA} and ${pair.idB} have trigram similarity ${pair.similarity.toFixed(4)} (threshold ${DEFAULT_SIMILARITY_THRESHOLD}).`,
+            pair.idB,
+          ),
+        );
+      }
     }
   }
 
@@ -572,6 +596,7 @@ export function validateExamSet(exams: readonly Exam[]): ValidationReport {
   const globalContent = new Map<string, { id: string; examIndex: number }>();
   const globalPassages = new Map<string, { id: string; examIndex: number }>();
   const globalMathTemplates = new Map<string, { id: string; examIndex: number }>();
+  const globalPassageTexts: { id: string; text: string }[] = [];
 
   exams.forEach((exam, examIndex) => {
     issues.push(...validateExamObject(exam, false));
@@ -617,6 +642,7 @@ export function validateExamSet(exams: readonly Exam[]): ValidationReport {
         } else if (passage && !previous) {
           globalPassages.set(passage, { id: questionId, examIndex });
         }
+        if (passage) globalPassageTexts.push({ id: questionId, text: question.passage });
       }
 
       if (question.section === 'math') {
@@ -630,6 +656,18 @@ export function validateExamSet(exams: readonly Exam[]): ValidationReport {
       }
     }
   });
+
+  for (const pair of findSimilarTextPairs(globalPassageTexts, DEFAULT_SIMILARITY_THRESHOLD)) {
+    if (!pair.exact) {
+      issues.push(
+        issue(
+          'RW_PASSAGE_SIMILARITY',
+          `Passages for ${pair.idA} and ${pair.idB} have trigram similarity ${pair.similarity.toFixed(4)} (threshold ${DEFAULT_SIMILARITY_THRESHOLD}).`,
+          pair.idB,
+        ),
+      );
+    }
+  }
 
   for (const finding of findNearDuplicates(allQuestions)) {
     issues.push(issue('SIMILARITY_THRESHOLD', finding.message, finding.questionIdA));
