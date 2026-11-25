@@ -1,15 +1,17 @@
 import type { JSX } from 'react';
+import { EXAM_CATALOG } from './domain/blueprint';
+import type { ExamRepository } from './domain/types';
+import { AppShell } from './app/AppShell';
 
-export function App(): JSX.Element {
-  return (
-    <main className="app-shell">
-      <header className="app-header">
-        <p className="eyebrow">Unofficial advanced practice</p>
-        <h1>SAT Gauntlet 11–15</h1>
-        <p className="app-intro">
-          Five challenging practice exams for focused SAT preparation.
-        </p>
-      </header>
-    </main>
-  );
+const catalogOnlyRepository: ExamRepository = {
+  list: () => EXAM_CATALOG,
+  get: () => undefined,
+};
+
+interface AppProps {
+  readonly repository?: ExamRepository;
+}
+
+export function App({ repository = catalogOnlyRepository }: AppProps = {}): JSX.Element {
+  return <AppShell repository={repository} />;
 }
