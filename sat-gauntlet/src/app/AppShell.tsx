@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { ExamCatalog, type ExamSelectionIntent } from '../components/catalog/ExamCatalog';
-import type { Exam, ExamId, ExamRepository } from '../domain/types';
-import { createSession, type SessionMode } from '../session/sessionReducer';
+import { ExamRunner } from '../components/runner/ExamRunner';
+import type { AttemptResult, Exam, ExamId, ExamRepository } from '../domain/types';
+import { createSession, type SessionMode, type SessionState } from '../session/sessionReducer';
 import {
   GAUNTLET_STORAGE_KEY,
   loadPersistedState,
   savePersistedState,
+  type CompletedAttempt,
   type PersistedState,
 } from '../storage/attemptStore';
 
@@ -30,6 +32,10 @@ function getBrowserStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+function getNowMs(): number {
+  return Date.now();
 }
 
 function readPersistedState(fallback: PersistedState): PersistedStateRead {
@@ -73,6 +79,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   persistedRef.current = persisted;
   const unsavedStateRef = useRef<PersistedState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const summaries = useMemo(() => repository.list(), [repository]);
 
   useEffect(() => {
@@ -121,7 +128,8 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         return;
       }
 
-      setNotice(`Exam ${examId} resumed. Your saved progress is ready.`);
+      setActiveExam(exam);
+      setNotice(null);
       return;
     }
 
@@ -145,12 +153,58 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     const nextState = { ...currentState, activeSession };
     persistedRef.current = nextState;
     setPersisted(nextState);
+    setActiveExam(exam);
     const saved = latest.canWrite && latest.storage
       ? savePersistedState(latest.storage, nextState)
       : false;
     unsavedStateRef.current = saved ? null : nextState;
-    setNotice(`Exam ${examId} started in ${mode} mode.`);
+    setNotice(null);
   };
+
+  const persistRunnerSession = (session: SessionState): void => {
+    if (activeExam === null || session.examId !== activeExam.id) return;
+    const latest = readPersistedState(persistedRef.current);
+    const reconciled = preferUnsavedSession(latest, unsavedStateRef.current);
+    if (reconciled.clearUnsaved) unsavedStateRef.current = null;
+    const nextState = { ...reconciled.state, activeSession: session };
+    persistedRef.current = nextState;
+    setPersisted(nextState);
+    const saved = latest.canWrite && latest.storage
+      ? savePersistedState(latest.storage, nextState)
+      : false;
+    unsavedStateRef.current = saved ? null : nextState;
+  };
+
+  const completeAttempt = (result: AttemptResult, completedSession: SessionState): void => {
+    if (activeExam === null || completedSession.examId !== activeExam.id) return;
+    const latest = readPersistedState(persistedRef.current);
+    const reconciled = preferUnsavedSession(latest, unsavedStateRef.current);
+    if (reconciled.clearUnsaved) unsavedStateRef.current = null;
+    const completedAtMs = Date.now();
+    const attempt: CompletedAttempt = {
+      attemptId: `exam-${completedSession.examId}-${completedAtMs}-${reconciled.state.completedAttempts.length + 1}`,
+      examId: completedSession.examId,
+      mode: completedSession.mode,
+      completedAtMs,
+      result,
+    };
+    const nextState: PersistedState = {
+      version: 1,
+      activeSession: null,
+      completedAttempts: [...reconciled.state.completedAttempts, attempt],
+    };
+    persistedRef.current = nextState;
+    setPersisted(nextState);
+    const saved = latest.canWrite && latest.storage
+      ? savePersistedState(latest.storage, nextState)
+      : false;
+    unsavedStateRef.current = saved ? null : nextState;
+    setActiveExam(null);
+    setNotice(`Exam ${completedSession.examId} completed. Your raw result is saved.`);
+  };
+
+  const activeSession = persisted.activeSession;
+  const isRunnerActive = activeExam !== null && activeSession?.examId === activeExam.id;
 
   return (
     <main className="app-shell">
@@ -163,18 +217,36 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         </p>
       </header>
 
-      {notice && (
+      {!isRunnerActive && notice && (
         <p className="catalog-notice" role="status" aria-live="polite">
           {notice}
         </p>
       )}
 
-      <ExamCatalog
-        summaries={summaries}
-        history={persisted.completedAttempts}
-        activeSession={persisted.activeSession}
-        onChoose={chooseExam}
-      />
+      {isRunnerActive && activeSession ? (
+        <>
+          <div className="runner-return-row">
+            <button className="button button-secondary" type="button" onClick={() => setActiveExam(null)}>
+              Return to exam catalog
+            </button>
+          </div>
+          <ExamRunner
+            key={activeExam.id}
+            exam={activeExam}
+            initialSession={activeSession}
+            onPersist={persistRunnerSession}
+            onComplete={completeAttempt}
+            now={getNowMs}
+          />
+        </>
+      ) : (
+        <ExamCatalog
+          summaries={summaries}
+          history={persisted.completedAttempts}
+          activeSession={persisted.activeSession}
+          onChoose={chooseExam}
+        />
+      )}
     </main>
   );
 }

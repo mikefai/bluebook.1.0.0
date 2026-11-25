@@ -131,7 +131,8 @@ describe('ExamCatalog', () => {
   it('offers Resume only for the active exam and resumes its saved session without restarting it', async () => {
     const user = userEvent.setup();
     const repository = fakeRepository();
-    const activeSession = sessionReducer(createSession(12, 'timed', 400), {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    const activeSession = sessionReducer(createSession(12, 'timed', NOW_MS), {
       type: 'SET_ANSWER',
       stage: 'rw-m1',
       questionId: 'sat12-rw-m1-01',
@@ -158,6 +159,8 @@ describe('ExamCatalog', () => {
     expect(repository.get).toHaveBeenCalledExactlyOnceWith(12);
     expect(createSessionSpy).not.toHaveBeenCalled();
     expect(loadPersistedState(localStorage).activeSession).toEqual(activeSession);
+    expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /resume exam 12/i })).not.toBeInTheDocument();
   });
 
   it('shows Resume instead of Start for an active Practice exam, so Timed cannot silently resume it', async () => {
@@ -181,6 +184,7 @@ describe('ExamCatalog', () => {
     expect(screen.queryByRole('dialog', { name: /choose exam mode/i })).not.toBeInTheDocument();
     expect(createSessionSpy).not.toHaveBeenCalled();
     expect(loadPersistedState(localStorage).activeSession).toEqual(activeSession);
+    expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
   });
 
   it('does not overwrite a session started in another mounted shell when this shell is stale', async () => {
@@ -288,7 +292,7 @@ describe('ExamCatalog', () => {
       await user.click(screen.getByRole('button', { name: /start exam 11/i }));
       await user.click(screen.getByRole('button', { name: /practice mode/i }));
 
-      expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+      expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
       expect(repository.get).toHaveBeenCalledExactlyOnceWith(11);
     } finally {
       if (previousDescriptor) {
@@ -311,11 +315,16 @@ describe('ExamCatalog', () => {
 
     await user.click(screen.getByRole('button', { name: /start exam 11/i }));
     await user.click(screen.getByRole('button', { name: /practice mode/i }));
+    expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
     expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
     expect(createSessionSpy).toHaveBeenCalledExactlyOnceWith(11, 'practice', NOW_MS);
+    expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
 
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
     await user.click(screen.getByRole('button', { name: /start exam 12/i }));
     await user.click(screen.getByRole('button', { name: /practice mode/i }));
 
