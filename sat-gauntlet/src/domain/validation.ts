@@ -1,8 +1,11 @@
 import { EXAM_BLUEPRINT, EXAM_IDS } from './blueprint';
-import { findNearDuplicates, normalizedQuestionContent } from './similarity';
+import {
+  findNearDuplicates,
+  normalizeSimilarityText,
+  normalizedQuestionContent,
+} from './similarity';
 import type {
   ChoiceLetter,
-  DomainId,
   Exam,
   ExamId,
   MathDomainId,
@@ -48,6 +51,7 @@ const RW_SUBJECTS: readonly ReadingWritingSubject[] = [
   'literature',
 ];
 const NUMERIC_RESPONSE = /^-?(?:\d+(?:\.\d+)?|\.\d+|\d+\/\d+)$/u;
+const MATH_NUMERIC_LITERAL = /(?<![\p{L}\p{N}])(?:\d+(?:\.\d+)?|\.\d+)(?=$|[^\p{L}\p{N}]|[xyz](?![\p{L}\p{N}]))/giu;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -57,6 +61,24 @@ function isRecord(value: unknown): value is UnknownRecord {
 
 function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function normalizeDisplayedChoiceText(value: string): string {
+  return value
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('en-US')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/gu, ' ');
+}
+
+function isDenseNonEmptyTextArray(value: unknown): value is string[] {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    if (!Object.prototype.hasOwnProperty.call(value, index) || !isText(value[index])) return false;
+  }
+  return true;
 }
 
 function isExamId(value: unknown): value is ExamId {
@@ -88,6 +110,16 @@ function makeReport(issues: readonly ValidationIssue[]): ValidationReport {
 
 function wordCount(value: string): number {
   return value.trim() ? value.trim().split(/\s+/u).length : 0;
+}
+
+function normalizedMathTemplate(stem: unknown): string | undefined {
+  if (typeof stem !== 'string') return undefined;
+  let numericLiteralCount = 0;
+  const withPlaceholders = stem.replace(MATH_NUMERIC_LITERAL, () => {
+    numericLiteralCount += 1;
+    return 'satnumber';
+  });
+  return numericLiteralCount > 0 ? normalizeSimilarityText(withPlaceholders) : undefined;
 }
 
 function isValidNumericResponse(value: unknown): value is string {
@@ -158,11 +190,7 @@ export function validateQuestion(input: unknown): ValidationIssue[] {
   if (question.difficulty !== 'hard' && question.difficulty !== 'very-hard') {
     issues.push(issue('INVALID_DIFFICULTY', 'Question difficulty must be hard or very-hard.', questionId));
   }
-  if (
-    !Array.isArray(question.difficultyEvidence) ||
-    question.difficultyEvidence.length === 0 ||
-    !question.difficultyEvidence.every(isText)
-  ) {
+  if (!isDenseNonEmptyTextArray(question.difficultyEvidence)) {
     issues.push(issue('INVALID_DIFFICULTY_EVIDENCE', 'Difficulty evidence must contain non-empty text.', questionId));
   }
   if (!isText(question.strategy)) issues.push(issue('INVALID_STRATEGY', 'Question strategy must be non-empty.', questionId));
@@ -215,6 +243,21 @@ export function validateQuestion(input: unknown): ValidationIssue[] {
       ) {
         issues.push(issue('INVALID_CHOICES', 'Multiple-choice item must define non-empty A, B, C, and D choices only.', questionId));
       }
+
+      const normalizedChoices = new Map<string, ChoiceLetter>();
+      for (const letter of CHOICE_LETTERS) {
+        const choice = choices[letter];
+        if (!isText(choice)) continue;
+        const normalized = normalizeDisplayedChoiceText(choice);
+        const firstLetter = normalizedChoices.get(normalized);
+        if (normalized && firstLetter) {
+          issues.push(
+            issue('DUPLICATE_CHOICE_TEXT', `Displayed choices ${firstLetter} and ${letter} have the same normalized text.`, questionId),
+          );
+        } else if (normalized) {
+          normalizedChoices.set(normalized, letter);
+        }
+      }
     }
 
     let answerKey: ChoiceLetter | undefined;
@@ -243,8 +286,20 @@ export function validateQuestion(input: unknown): ValidationIssue[] {
     }
     if (!Array.isArray(question.acceptedAnswers) || question.acceptedAnswers.length === 0) {
       issues.push(issue('INVALID_SPR_ANSWERS', 'SPR item must list at least one accepted numeric answer.', questionId));
-    } else if (!question.acceptedAnswers.every(isValidNumericResponse)) {
-      issues.push(issue('INVALID_SPR_SYNTAX', 'Every accepted SPR answer must use valid integer, decimal, or non-zero-denominator fraction syntax.', questionId));
+    } else {
+      let invalidAnswer = false;
+      for (let index = 0; index < question.acceptedAnswers.length; index += 1) {
+        if (
+          !Object.prototype.hasOwnProperty.call(question.acceptedAnswers, index) ||
+          !isValidNumericResponse(question.acceptedAnswers[index])
+        ) {
+          invalidAnswer = true;
+          break;
+        }
+      }
+      if (invalidAnswer) {
+        issues.push(issue('INVALID_SPR_SYNTAX', 'Every accepted SPR answer must use valid integer, decimal, or non-zero-denominator fraction syntax.', questionId));
+      }
     }
   } else {
     issues.push(issue('INVALID_QUESTION_FORMAT', 'Question format must be mc or spr.', questionId));
@@ -275,7 +330,7 @@ function addQuotaIssue(
   }
 }
 
-function validateExamObject(examInput: unknown): ValidationIssue[] {
+function validateExamObject(examInput: unknown, includeSimilarity = true): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (!isRecord(examInput)) {
     return [issue('INVALID_EXAM', 'Exam must be an object.')];
@@ -303,6 +358,19 @@ function validateExamObject(examInput: unknown): ValidationIssue[] {
 
   for (const rawQuestion of exam.questions) {
     issues.push(...validateQuestion(rawQuestion));
+  }
+  if (isExamId(examId)) {
+    for (const question of validQuestions) {
+      if (question.examId !== examId) {
+        issues.push(
+          issue(
+            'QUESTION_EXAM_ID_MISMATCH',
+            `Question ${question.id} belongs to Exam ${question.examId}, but its owning exam is Exam ${examId}.`,
+            question.id,
+          ),
+        );
+      }
+    }
   }
 
   const ids = new Set<string>();
@@ -339,6 +407,22 @@ function validateExamObject(examInput: unknown): ValidationIssue[] {
 
   const rwQuestions = validQuestions.filter((question) => question.section === 'reading-writing');
   const mathQuestions = validQuestions.filter((question) => question.section === 'math');
+  for (const module of [1, 2] as const) {
+    const presentDomains = new Set(
+      rwQuestions
+        .filter((question) => question.module === module && RW_DOMAINS.includes(question.domain as ReadingWritingDomainId))
+        .map((question) => question.domain),
+    );
+    const missingDomains = RW_DOMAINS.filter((domain) => !presentDomains.has(domain));
+    if (missingDomains.length > 0) {
+      issues.push(
+        issue(
+          'RW_MODULE_DOMAIN_COVERAGE',
+          `Reading and Writing module ${module} is missing domain coverage for: ${missingDomains.join(', ')}.`,
+        ),
+      );
+    }
+  }
   for (const [domain, expected] of Object.entries(EXAM_BLUEPRINT.readingWriting.domains) as [ReadingWritingDomainId, number][]) {
     const actual = rwQuestions.filter((question) => question.domain === domain).length;
     addQuotaIssue(issues, 'RW_DOMAIN_QUOTA', `Reading and Writing ${domain} domain quota`, actual, expected);
@@ -425,14 +509,47 @@ function validateExamObject(examInput: unknown): ValidationIssue[] {
   }
 
   const exactContents = new Map<string, string>();
+  const rwPassages = new Map<string, string>();
+  const mathTemplates = new Map<string, string>();
   for (const question of validQuestions) {
     const content = normalizedQuestionContent(question);
-    if (!content) continue;
-    const previousId = exactContents.get(content);
-    if (previousId) {
-      issues.push(issue('DUPLICATE_CONTENT', `Question ${question.id} duplicates normalized content from ${previousId}.`, question.id));
-    } else if (question.id) {
-      exactContents.set(content, question.id);
+    if (content) {
+      const previousId = exactContents.get(content);
+      if (previousId) {
+        issues.push(issue('DUPLICATE_CONTENT', `Question ${question.id} duplicates normalized content from ${previousId}.`, question.id));
+      } else if (question.id) {
+        exactContents.set(content, question.id);
+      }
+    }
+
+    if (question.section === 'reading-writing' && typeof question.passage === 'string') {
+      const passage = normalizeSimilarityText(question.passage);
+      const previousPassageId = rwPassages.get(passage);
+      if (passage && previousPassageId) {
+        issues.push(
+          issue('RW_PASSAGE_REUSE', `Question ${question.id} reuses a normalized Reading and Writing passage from ${previousPassageId}.`, question.id),
+        );
+      } else if (passage && question.id) {
+        rwPassages.set(passage, question.id);
+      }
+    }
+
+    if (question.section === 'math') {
+      const template = normalizedMathTemplate(question.stem);
+      const previousTemplateId = template ? mathTemplates.get(template) : undefined;
+      if (template && previousTemplateId) {
+        issues.push(
+          issue('MATH_TEMPLATE_REUSE', `Question ${question.id} reuses a number-normalized Math stem template from ${previousTemplateId}.`, question.id),
+        );
+      } else if (template && question.id) {
+        mathTemplates.set(template, question.id);
+      }
+    }
+  }
+
+  if (includeSimilarity) {
+    for (const finding of findNearDuplicates(validQuestions)) {
+      issues.push(issue('SIMILARITY_THRESHOLD', finding.message, finding.questionIdA));
     }
   }
 
@@ -450,11 +567,21 @@ export function validateExamSet(exams: readonly Exam[]): ValidationReport {
   if (!Array.isArray(exams)) return makeReport([issue('INVALID_EXAM_SET', 'Exam set must be an array.')]);
 
   const allQuestions: Question[] = [];
+  const globalExamIds = new Set<ExamId>();
   const globalIds = new Map<string, number>();
   const globalContent = new Map<string, { id: string; examIndex: number }>();
+  const globalPassages = new Map<string, { id: string; examIndex: number }>();
+  const globalMathTemplates = new Map<string, { id: string; examIndex: number }>();
 
   exams.forEach((exam, examIndex) => {
-    issues.push(...validateExamObject(exam));
+    issues.push(...validateExamObject(exam, false));
+    if (isRecord(exam) && isExamId(exam.id)) {
+      if (globalExamIds.has(exam.id)) {
+        issues.push(issue('DUPLICATE_EXAM_ID', `Exam ID ${exam.id} appears more than once in the exam set.`));
+      } else {
+        globalExamIds.add(exam.id);
+      }
+    }
     if (!isRecord(exam) || !Array.isArray(exam.questions)) return;
 
     for (const rawQuestion of exam.questions) {
@@ -471,16 +598,35 @@ export function validateExamSet(exams: readonly Exam[]): ValidationReport {
         }
       }
 
+      const questionId = typeof question.id === 'string' && question.id ? question.id : `question-${allQuestions.length}`;
       const content = normalizedQuestionContent(question);
-      if (!content) continue;
-      const previous = globalContent.get(content);
-      if (previous && previous.examIndex !== examIndex) {
-        issues.push(issue('DUPLICATE_CONTENT', `Question ${question.id} duplicates normalized content from ${previous.id}.`, question.id));
-      } else if (!previous) {
-        globalContent.set(content, {
-          id: typeof question.id === 'string' ? question.id : `question-${allQuestions.length}`,
-          examIndex,
-        });
+      if (content) {
+        const previous = globalContent.get(content);
+        if (previous && previous.examIndex !== examIndex) {
+          issues.push(issue('DUPLICATE_CONTENT', `Question ${question.id} duplicates normalized content from ${previous.id}.`, questionId));
+        } else if (!previous) {
+          globalContent.set(content, { id: questionId, examIndex });
+        }
+      }
+
+      if (question.section === 'reading-writing' && typeof question.passage === 'string') {
+        const passage = normalizeSimilarityText(question.passage);
+        const previous = passage ? globalPassages.get(passage) : undefined;
+        if (previous && previous.examIndex !== examIndex) {
+          issues.push(issue('RW_PASSAGE_REUSE', `Question ${questionId} reuses a normalized Reading and Writing passage from ${previous.id}.`, questionId));
+        } else if (passage && !previous) {
+          globalPassages.set(passage, { id: questionId, examIndex });
+        }
+      }
+
+      if (question.section === 'math') {
+        const template = normalizedMathTemplate(question.stem);
+        const previous = template ? globalMathTemplates.get(template) : undefined;
+        if (template && previous && previous.examIndex !== examIndex) {
+          issues.push(issue('MATH_TEMPLATE_REUSE', `Question ${questionId} reuses a number-normalized Math stem template from ${previous.id}.`, questionId));
+        } else if (template && !previous) {
+          globalMathTemplates.set(template, { id: questionId, examIndex });
+        }
       }
     }
   });

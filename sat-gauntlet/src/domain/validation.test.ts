@@ -205,4 +205,126 @@ describe('adversarial SAT exam validation', () => {
 
     expectBlockingCode(validateExamSet([firstContent, secondContent]), 'DUPLICATE_CONTENT');
   });
+
+  it('blocks a near duplicate inside a single exam', () => {
+    const exam = validExam();
+    const source = exam.questions.find((question) => question.section === 'reading-writing')!;
+    const target = exam.questions.find(
+      (question) => question.section === 'reading-writing' && question.id !== source.id,
+    )!;
+    const questions = exam.questions.map((question) =>
+      question.id === target.id
+        ? { ...question, passage: `${source.passage} appended`, stem: source.stem }
+        : question,
+    );
+
+    expectBlockingCode(validateExam({ ...exam, questions }), 'SIMILARITY_THRESHOLD');
+  });
+
+  it('blocks a reused Reading and Writing passage even when the stems differ', () => {
+    const exam = validExam();
+    const rwQuestions = exam.questions.filter((question) => question.section === 'reading-writing');
+    const first = rwQuestions[0]!;
+    const second = rwQuestions[1]!;
+    const sharedPassage = 'Across several seasons coastal marshes recovered slowly after restoration while researchers tracked sediment plants insects and bird populations to compare each year under changing tides.';
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) {
+        return { ...question, passage: sharedPassage, stem: 'What pattern emerged in the field measurements for location A during the final year?' };
+      }
+      if (question.id === second.id) {
+        return { ...question, passage: sharedPassage, stem: 'Which factor best explains the monitoring team’s revised conclusion?' };
+      }
+      return question;
+    });
+
+    expectBlockingCode(validateExam({ ...exam, questions }), 'RW_PASSAGE_REUSE');
+  });
+
+  it('blocks a number-swapped Math template', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Solve 2x + 3 = 11 for x.' };
+      if (question.id === second.id) return { ...question, stem: 'Solve 4x + 5 = 21 for x.' };
+      return question;
+    });
+
+    expectBlockingCode(validateExam({ ...exam, questions }), 'MATH_TEMPLATE_REUSE');
+  });
+
+  it('requires every Reading and Writing module to cover all four domains', () => {
+    const exam = validExam();
+    let movedFromModule1 = 0;
+    let movedFromModule2 = 0;
+    const questions = exam.questions.map((question) => {
+      if (question.section !== 'reading-writing') return question;
+      if (
+        question.module === 1 &&
+        question.domain === 'standard-english-conventions' &&
+        movedFromModule1 < 6
+      ) {
+        movedFromModule1 += 1;
+        return { ...question, domain: 'craft-and-structure' as const };
+      }
+      if (
+        question.module === 2 &&
+        question.domain === 'craft-and-structure' &&
+        movedFromModule2 < 6
+      ) {
+        movedFromModule2 += 1;
+        return { ...question, domain: 'standard-english-conventions' as const };
+      }
+      return question;
+    });
+
+    expect(movedFromModule1).toBe(6);
+    expect(movedFromModule2).toBe(6);
+    expectBlockingCode(validateExam({ ...exam, questions }), 'RW_MODULE_DOMAIN_COVERAGE');
+  });
+
+  it('blocks questions whose examId differs from their owning exam', () => {
+    const exam = validExam(11);
+    const invalid = replaceFirstQuestion(exam, () => true, { examId: 12 });
+
+    expectBlockingCode(validateExam(invalid), 'QUESTION_EXAM_ID_MISMATCH');
+  });
+
+  it('blocks duplicate exam IDs in an exam set even when the question IDs differ', () => {
+    const first = validExam(11);
+    const second = validExam(12);
+    const secondWithReusedExamId = {
+      ...second,
+      id: 11 as const,
+      questions: second.questions.map((question) => ({ ...question, examId: 11 as const })),
+    };
+
+    expectBlockingCode(validateExamSet([first, secondWithReusedExamId]), 'DUPLICATE_EXAM_ID');
+  });
+
+  it('rejects a sparse accepted-answer array', () => {
+    const question = { ...validSprQuestion(), acceptedAnswers: Array(1) };
+
+    expect(validateQuestion(question).some((entry) => entry.code === 'INVALID_SPR_SYNTAX'))
+      .toBe(true);
+  });
+
+  it('rejects a sparse difficulty-evidence array', () => {
+    const question = { ...validQuestion(), difficultyEvidence: Array(1) };
+
+    expect(validateQuestion(question).some((entry) => entry.code === 'INVALID_DIFFICULTY_EVIDENCE'))
+      .toBe(true);
+  });
+
+  it('rejects normalized duplicate displayed choice text', () => {
+    const base = validQuestion();
+    const question = {
+      ...base,
+      choices: { ...base.choices, A: '17', B: ' 17. ' },
+    };
+
+    expect(validateQuestion(question).some((entry) => entry.code === 'DUPLICATE_CHOICE_TEXT'))
+      .toBe(true);
+  });
 });
