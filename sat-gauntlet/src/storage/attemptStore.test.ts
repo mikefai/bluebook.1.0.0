@@ -488,6 +488,64 @@ describe('attemptStore', () => {
     expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
   });
 
+  it('rejects distinct answer and timing IDs that exceed a represented section total', () => {
+    const state = persistedState();
+    const previousBytes = JSON.stringify(state);
+    const cases = [
+      { section: 'rw', domain: 'craft-and-structure', skill: 'inference', answer: 'B' },
+      { section: 'math', domain: 'algebra', skill: 'algebra', answer: 'D' },
+    ] as const;
+
+    for (const item of cases) {
+      const answeredId = `sat11-${item.section}-m1-01`;
+      const timedId = `sat11-${item.section}-m1-02`;
+      const sharedResult = {
+        answers: { [answeredId]: item.answer },
+        raw: { readingWriting: 0, math: 0, total: 0 },
+        omitted: 0,
+        domainAccuracy: { [item.domain]: { correct: 0, total: 1, percentage: 0 } },
+        skillAccuracy: { [item.skill]: { correct: 0, total: 1, percentage: 0 } },
+        pacing: {
+          secondsByQuestion: { [answeredId]: 12 },
+          totalSeconds: 12,
+          averageSeconds: 12,
+        },
+      };
+      const validSharedIdState = {
+        ...state,
+        completedAttempts: [{ ...completedAttempt(), result: sharedResult }],
+      };
+      expect(loadPersistedState(storageWithPayload(JSON.stringify(validSharedIdState)))).toEqual(
+        validSharedIdState,
+      );
+
+      const impossibleState = {
+        ...state,
+        completedAttempts: [
+          {
+            ...completedAttempt(),
+            result: {
+              ...sharedResult,
+              pacing: {
+                secondsByQuestion: { [timedId]: 12 },
+                totalSeconds: 12,
+                averageSeconds: 12,
+              },
+            },
+          },
+        ],
+      };
+      const storage = new MemoryStorage();
+      storage.seed(STORAGE_KEY, previousBytes);
+      storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+
+      expectSafeFallback(storageWithPayload(JSON.stringify(impossibleState)));
+      expect(() => savePersistedState(storage, impossibleState as unknown as PersistedState)).not.toThrow();
+      expect(storage.peek(STORAGE_KEY)).toBe(previousBytes);
+      expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+    }
+  });
+
   it('rejects section summaries beyond SAT section capacities but preserves full valid scoreAttempt histories', () => {
     const state = persistedState();
     const tooManyMathQuestions = {

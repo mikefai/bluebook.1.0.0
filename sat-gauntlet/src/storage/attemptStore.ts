@@ -445,6 +445,32 @@ function isPacingConsistent(
   return pacing.totalSeconds === totalSeconds && pacing.averageSeconds === averageSeconds;
 }
 
+function isDistinctQuestionIdUnionWithinSectionTotals(
+  answers: unknown,
+  secondsByQuestion: unknown,
+  examId: ExamId,
+  readingWritingTotal: number,
+  mathTotal: number,
+): boolean {
+  if (!isStringRecord(answers, true) || !isQuestionNumberRecord(secondsByQuestion, examId)) return false;
+  const readingWritingIds = new Set<string>();
+  const mathIds = new Set<string>();
+  const addId = (questionId: string): boolean => {
+    const location = parseGauntletQuestionId(questionId);
+    if (!location || location.examId !== examId) return false;
+    (location.section === 'rw' ? readingWritingIds : mathIds).add(questionId);
+    return true;
+  };
+
+  for (const [questionId, answer] of Object.entries(answers)) {
+    if (typeof answer === 'string' && answer.trim().length > 0 && !addId(questionId)) return false;
+  }
+  for (const questionId of Object.keys(secondsByQuestion)) {
+    if (!addId(questionId)) return false;
+  }
+  return readingWritingIds.size <= readingWritingTotal && mathIds.size <= mathTotal;
+}
+
 function isAttemptResult(value: unknown, examId: ExamId): value is AttemptResult {
   if (!hasExactKeys(value, ['answers', 'raw', 'omitted', 'domainAccuracy', 'skillAccuracy', 'pacing'])) {
     return false;
@@ -491,12 +517,24 @@ function isAttemptResult(value: unknown, examId: ExamId): value is AttemptResult
     return false;
   }
 
-  return isPacingConsistent(
+  const pacingIsConsistent = isPacingConsistent(
     result.pacing,
     examId,
     questionTotal,
     domainTotals.readingWritingTotal,
     domainTotals.mathTotal,
+  );
+  if (!pacingIsConsistent || !hasExactKeys(result.pacing, ['secondsByQuestion', 'totalSeconds', 'averageSeconds'])) {
+    return false;
+  }
+  return (
+    isDistinctQuestionIdUnionWithinSectionTotals(
+      result.answers,
+      result.pacing.secondsByQuestion,
+      examId,
+      domainTotals.readingWritingTotal,
+      domainTotals.mathTotal,
+    )
   );
 }
 
