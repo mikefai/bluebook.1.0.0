@@ -26,6 +26,17 @@ describe('evaluateSpr', () => {
     expect(evaluateSpr('0.33333', ['1/3']).correct).toBe(false);
   });
 
+  it('enforces exact rounding boundaries and exact large-integer comparison', () => {
+    expect(evaluateSpr('.3334', ['1/3']).correct).toBe(false);
+    expect(evaluateSpr('-.166', ['-1/6']).correct).toBe(false);
+    expect(evaluateSpr('.333', ['2667/8000']).correct).toBe(false);
+    expect(evaluateSpr('-.167', ['-1/6']).correct).toBe(true);
+    expect(evaluateSpr('-.1667', ['-1/6']).correct).toBe(true);
+
+    expect(evaluateSpr('9007199254740993', ['9007199254740993']).correct).toBe(true);
+    expect(evaluateSpr('9007199254740992', ['9007199254740993']).correct).toBe(false);
+  });
+
   it('accepts any one of multiple accepted values', () => {
     expect(evaluateSpr('2', ['1/2', '7/4', '2']).correct).toBe(true);
     expect(evaluateSpr('4', ['1/2', '7/4', '2']).correct).toBe(false);

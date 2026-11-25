@@ -48,6 +48,12 @@ function safePacing(
   let averageSeconds = 0;
 
   for (const question of exam.questions) {
+    if (
+      submittedSeconds == null ||
+      !Object.prototype.hasOwnProperty.call(submittedSeconds, question.id)
+    ) {
+      continue;
+    }
     const seconds = submittedSeconds?.[question.id];
     if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) continue;
 
@@ -75,7 +81,8 @@ export function scoreAttempt(
   const skillCounts = new Map<string, AccuracyCounts>();
 
   for (const question of exam.questions) {
-    const response = answers?.[question.id];
+    const hasOwnAnswer = answers != null && Object.prototype.hasOwnProperty.call(answers, question.id);
+    const response = hasOwnAnswer ? answers[question.id] : undefined;
     const hasResponse = typeof response === 'string' && response.trim().length > 0;
     const isCorrect = hasResponse && responseIsCorrect(question, response);
 
@@ -95,7 +102,7 @@ export function scoreAttempt(
   const skillAccuracy = Object.fromEntries(
     [...skillCounts].map(([skill, counts]) => [skill, summarizeAccuracy(counts)]),
   ) as Readonly<Record<string, AccuracySummary>>;
-  const preservedAnswers = Object.freeze({ ...answers }) as AttemptAnswers;
+  const preservedAnswers = Object.freeze(Object.fromEntries(Object.entries(answers ?? {}))) as AttemptAnswers;
 
   return {
     answers: preservedAnswers,

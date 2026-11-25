@@ -104,6 +104,27 @@ describe('scoreAttempt', () => {
     expect(result.answers).toEqual(answers);
   });
 
+  it('ignores inherited answer and pacing values for sparse submissions', () => {
+    const exam: Exam = {
+      id: 11,
+      title: 'Inherited-property diagnostic',
+      questions: [validQuestion({ id: 'q1', correctAnswer: 'A' })],
+    };
+    const answers = Object.create({ q1: 'A' }) as AttemptAnswers;
+    const secondsByQuestion = Object.create({ q1: 4 }) as Readonly<Record<string, number>>;
+
+    expect(Object.hasOwn(answers, 'q1')).toBe(false);
+    expect(Object.hasOwn(secondsByQuestion, 'q1')).toBe(false);
+
+    const result = scoreAttempt(exam, answers, secondsByQuestion);
+
+    expect(result.raw).toEqual({ readingWriting: 0, math: 0, total: 0 });
+    expect(result.omitted).toBe(1);
+    expect(Object.keys(result.answers)).toEqual([]);
+    expect(Object.hasOwn(result.answers, 'q1')).toBe(false);
+    expect(result.pacing).toEqual({ secondsByQuestion: {}, totalSeconds: 0, averageSeconds: 0 });
+  });
+
   it('keeps pacing entries and aggregates finite and nonnegative', () => {
     const exam: Exam = {
       id: 11,
