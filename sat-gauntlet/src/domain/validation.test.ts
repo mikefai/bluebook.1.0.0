@@ -448,4 +448,58 @@ describe('adversarial SAT exam validation', () => {
     expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
       .toBe(false);
   });
+
+  it('preserves grouping parentheses in Math templates', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Solve (2t + 3) * 5 = 11 for t.' };
+      if (question.id === second.id) return { ...question, stem: 'Solve 4t + 5 * 7 = 21 for t.' };
+      return question;
+    });
+
+    expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
+  it('preserves factorial punctuation in Math templates', () => {
+    const exam = validExam();
+    const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+    const first = mathQuestions[0]!;
+    const second = mathQuestions[1]!;
+    const questions = exam.questions.map((question) => {
+      if (question.id === first.id) return { ...question, stem: 'Evaluate 2t + 3! when t = 11.' };
+      if (question.id === second.id) return { ...question, stem: 'Evaluate 4t + 5 when t = 21.' };
+      return question;
+    });
+
+    expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
+  it('retains bracket, brace, absolute-value, and function-argument notation', () => {
+    const distinctTemplates: readonly (readonly [string, string])[] = [
+      ['Solve [2t + 3] * 5 = 11 for t.', 'Solve 4t + [5 * 7] = 21 for t.'],
+      ['Solve {2t + 3} * 5 = 11 for t.', 'Solve 4t + {5 * 7} = 21 for t.'],
+      ['Evaluate |2t + 3| + 5 = 11 for t.', 'Evaluate 4t + 5 + 7 = 21 for t.'],
+      ['Evaluate f(2t, 3) when t = 11.', 'Evaluate f(4t 5) when t = 21.'],
+    ];
+
+    for (const [firstStem, secondStem] of distinctTemplates) {
+      const exam = validExam();
+      const mathQuestions = exam.questions.filter((question) => question.section === 'math');
+      const first = mathQuestions[0]!;
+      const second = mathQuestions[1]!;
+      const questions = exam.questions.map((question) => {
+        if (question.id === first.id) return { ...question, stem: firstStem };
+        if (question.id === second.id) return { ...question, stem: secondStem };
+        return question;
+      });
+
+      expect(validateExam({ ...exam, questions }).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+        .toBe(false);
+    }
+  });
 });

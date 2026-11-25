@@ -125,10 +125,9 @@ function normalizedMathTemplate(stem: unknown): string | undefined {
     .normalize('NFKC')
     .replace(/\p{M}/gu, '')
     .toLocaleLowerCase('en-US')
-    .replace(/[^\p{L}\p{N}\p{Sm}\p{Sc}+\-*\/%^=<>:]+/gu, ' ')
     .trim()
     .replace(/\s+/gu, ' ')
-    .replace(/\s*([\p{Sm}\p{Sc}+\-*\/%^=<>:])\s*/gu, '$1');
+    .replace(/(?<=[\p{P}\p{S}])\s+|\s+(?=[\p{P}\p{S}])/gu, '');
 }
 
 function isValidNumericResponse(value: unknown): value is string {
