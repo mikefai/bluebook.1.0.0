@@ -1,0 +1,343 @@
+import { describe, expect, it } from 'vitest';
+import { createSession } from '../session/sessionReducer';
+import {
+  loadPersistedState,
+  savePersistedState,
+  type CompletedAttempt,
+  type PersistedState,
+} from './attemptStore';
+
+const STORAGE_KEY = 'SAT_GAUNTLET_11_15_STATE_V1';
+const CURRENT_APP_KEY = 'DIGITAL_SAT_APP_STATE_V1';
+const CURRENT_APP_SENTINEL = 'CURRENT_APP_SENTINEL';
+const NOTES_LIMIT_BYTES = 5 * 1024 * 1024;
+const EMPTY_PERSISTED_STATE = {
+  version: 1,
+  activeSession: null,
+  completedAttempts: [],
+};
+
+class MemoryStorage implements Storage {
+  private readonly values = new Map<string, string>();
+  readonly touchedKeys: string[] = [];
+  readonly throwOnGet = new Set<string>();
+  readonly throwOnSet = new Set<string>();
+  readonly throwOnRemove = new Set<string>();
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.values.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    this.touchedKeys.push(key);
+    if (this.throwOnGet.has(key)) throw new Error(`blocked getItem for ${key}`);
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.touchedKeys.push(key);
+    if (this.throwOnSet.has(key)) throw new Error(`blocked setItem for ${key}`);
+    this.values.set(key, String(value));
+  }
+
+  removeItem(key: string): void {
+    this.touchedKeys.push(key);
+    if (this.throwOnRemove.has(key)) throw new Error(`blocked removeItem for ${key}`);
+    this.values.delete(key);
+  }
+
+  clear(): void {
+    this.values.clear();
+  }
+
+  seed(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  peek(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  resetTouchedKeys(): void {
+    this.touchedKeys.length = 0;
+  }
+}
+
+function completedAttempt(): CompletedAttempt {
+  return {
+    attemptId: 'attempt-11-001',
+    examId: 11,
+    mode: 'practice',
+    completedAtMs: 9_000,
+    result: {
+      answers: { 'sat11-rw-m1-01': 'B' },
+      raw: { readingWriting: 1, math: 0, total: 1 },
+      omitted: 0,
+      domainAccuracy: { 'craft-and-structure': { correct: 1, total: 1, percentage: 100 } },
+      skillAccuracy: { inference: { correct: 1, total: 1, percentage: 100 } },
+      pacing: {
+        secondsByQuestion: { 'sat11-rw-m1-01': 30 },
+        totalSeconds: 30,
+        averageSeconds: 30,
+      },
+    },
+  };
+}
+
+function persistedState(): PersistedState {
+  const session = createSession(11, 'timed', 1_000);
+  return {
+    version: 1,
+    activeSession: {
+      ...session,
+      answers: { 'sat11-rw-m1-01': 'B' },
+      notes: { 'sat11-rw-m1-01': 'Recheck the evidence.' },
+      highlights: {
+        'sat11-rw-m1-01': [{ start: 4, end: 12, text: 'the evidence' }],
+      },
+      flaggedQuestionIds: ['sat11-rw-m1-01'],
+    },
+    completedAttempts: [completedAttempt()],
+  };
+}
+
+function storageWithPayload(payload: string): MemoryStorage {
+  const storage = new MemoryStorage();
+  storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+  storage.seed(STORAGE_KEY, payload);
+  storage.resetTouchedKeys();
+  return storage;
+}
+
+function expectSafeFallback(storage: MemoryStorage): void {
+  expect(loadPersistedState(storage)).toEqual(EMPTY_PERSISTED_STATE);
+  expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+  expect(storage.touchedKeys).not.toContain(CURRENT_APP_KEY);
+}
+
+describe('attemptStore', () => {
+  it('serializes the active attempt and completed history under only the versioned Gauntlet key', () => {
+    const storage = new MemoryStorage();
+    storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+    const state = persistedState();
+
+    savePersistedState(storage, state);
+
+    expect(storage.touchedKeys).toEqual([STORAGE_KEY]);
+    expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+    const saved = JSON.parse(storage.peek(STORAGE_KEY) ?? 'null');
+    expect(saved).toEqual(state);
+    expect(saved.activeSession.completedAttempts).toBeUndefined();
+    expect(saved.completedAttempts).toEqual([completedAttempt()]);
+  });
+
+  it('reloads answers, notes, highlights, flags, sparse answer maps, history, and the original deadline', () => {
+    const state = persistedState();
+    const storage = storageWithPayload(JSON.stringify(state));
+
+    const loaded = loadPersistedState(storage);
+
+    expect(loaded).toEqual(state);
+    if (loaded.activeSession === null) throw new Error('Expected an active session after reload');
+    const activeSession = loaded.activeSession;
+    expect(activeSession.answers).toEqual({ 'sat11-rw-m1-01': 'B' });
+    expect(Object.hasOwn(activeSession.answers, 'sat11-rw-m1-02')).toBe(false);
+    expect(activeSession.notes).toEqual({ 'sat11-rw-m1-01': 'Recheck the evidence.' });
+    expect(activeSession.highlights).toEqual({
+      'sat11-rw-m1-01': [{ start: 4, end: 12, text: 'the evidence' }],
+    });
+    expect(activeSession.flaggedQuestionIds).toEqual(['sat11-rw-m1-01']);
+    expect(loaded.completedAttempts).toEqual([completedAttempt()]);
+    expect(activeSession.deadlineMs).toBe(1_921_000);
+    if (activeSession.deadlineMs === null) throw new Error('Expected a timed deadline after reload');
+    expect(Math.ceil((activeSession.deadlineMs - 601_000) / 1_000)).toBe(1_320);
+    expect(storage.touchedKeys).toEqual([STORAGE_KEY]);
+    expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+  });
+
+  it('falls back for corrupt JSON and non-object top-level values without touching the current app key', () => {
+    const invalidValues = ['{not-json', 'null', '[]', '0', 'true', '"state"'];
+
+    for (const invalidValue of invalidValues) {
+      expectSafeFallback(storageWithPayload(invalidValue));
+    }
+  });
+
+  it.each([
+    ['wrong schema version', (state: any) => ({ ...state, version: 2 })],
+    [
+      'unknown exam ID',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, examId: 99 },
+      }),
+    ],
+    [
+      'deadline before stage start',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, deadlineMs: 999 },
+      }),
+    ],
+    [
+      'invalid stage',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, stage: 'teleport' },
+      }),
+    ],
+    [
+      'invalid mode',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, mode: 'fast' },
+      }),
+    ],
+    [
+      'missing timed deadline',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, deadlineMs: null },
+      }),
+    ],
+    [
+      'non-numeric deadline',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, deadlineMs: 'tomorrow' },
+      }),
+    ],
+    [
+      'deadline on a practice session',
+      (state: any) => ({
+        ...state,
+        activeSession: {
+          ...state.activeSession,
+          mode: 'practice',
+          deadlineMs: 1_921_000,
+        },
+      }),
+    ],
+  ])('falls back safely for %s', (_label, mutate) => {
+    const invalidState = mutate(persistedState());
+    expectSafeFallback(storageWithPayload(JSON.stringify(invalidState)));
+  });
+
+  it.each(['notes', 'highlights'] as const)(
+    'falls back when persisted %s exceed the 5 MiB limit',
+    (field) => {
+      const state = persistedState();
+      const activeSession = state.activeSession;
+      if (activeSession === null) throw new Error('Expected fixture active session');
+      const tooLarge = 'x'.repeat(NOTES_LIMIT_BYTES + 1);
+      if (field === 'notes') {
+        const oversizedState: PersistedState = {
+          ...state,
+          activeSession: {
+            ...activeSession,
+          notes: { 'sat11-rw-m1-01': tooLarge },
+          },
+        };
+        expectSafeFallback(storageWithPayload(JSON.stringify(oversizedState)));
+      } else {
+        const oversizedState: PersistedState = {
+          ...state,
+          activeSession: {
+            ...activeSession,
+          highlights: {
+            'sat11-rw-m1-01': [{ start: 0, end: tooLarge.length, text: tooLarge }],
+          },
+          },
+        };
+        expectSafeFallback(storageWithPayload(JSON.stringify(oversizedState)));
+      }
+    },
+  );
+
+  it('counts notes and highlights together against the 5 MiB limit', () => {
+    const state = persistedState();
+    const activeSession = state.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+    const fieldSize = 3 * 1024 * 1024;
+    const oversizedState: PersistedState = {
+      ...state,
+      activeSession: {
+        ...activeSession,
+        notes: { 'sat11-rw-m1-01': 'n'.repeat(fieldSize) },
+        highlights: {
+          'sat11-rw-m1-01': [{ start: 0, end: fieldSize, text: 'h'.repeat(fieldSize) }],
+        },
+      },
+    };
+
+    expectSafeFallback(storageWithPayload(JSON.stringify(oversizedState)));
+  });
+
+  it.each(['notes', 'highlights'] as const)(
+    'refuses to replace a valid saved state when new %s exceed 5 MiB',
+    (field) => {
+      const storage = new MemoryStorage();
+      const validState = persistedState();
+      const validEncoded = JSON.stringify(validState);
+      storage.seed(STORAGE_KEY, validEncoded);
+      storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+      const baseState = persistedState();
+      const activeSession = baseState.activeSession;
+      if (activeSession === null) throw new Error('Expected fixture active session');
+      const tooLarge = 'x'.repeat(NOTES_LIMIT_BYTES + 1);
+      let oversizedState: PersistedState;
+      if (field === 'notes') {
+        oversizedState = {
+          ...baseState,
+          activeSession: {
+            ...activeSession,
+          notes: { 'sat11-rw-m1-01': tooLarge },
+          },
+        };
+      } else {
+        oversizedState = {
+          ...baseState,
+          activeSession: {
+            ...activeSession,
+          highlights: {
+            'sat11-rw-m1-01': [{ start: 0, end: tooLarge.length, text: tooLarge }],
+          },
+          },
+        };
+      }
+
+      expect(() => savePersistedState(storage, oversizedState)).not.toThrow();
+      expect(storage.peek(STORAGE_KEY)).toBe(validEncoded);
+      expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+    },
+  );
+
+  it('rejects unsafe property names without polluting Object.prototype', () => {
+    const unsafeJson = `{"version":1,"activeSession":{"examId":11,"mode":"timed","stage":"rw-m1","stageStartedAtMs":1000,"deadlineMs":1921000,"currentQuestionIndex":0,"answers":{"__proto__":"polluted","constructor":"unsafe","prototype":"unsafe"},"notes":{},"highlights":{},"flaggedQuestionIds":[],"submittedStages":[]},"completedAttempts":[]}`;
+    const storage = storageWithPayload(unsafeJson);
+
+    expectSafeFallback(storage);
+    expect(Reflect.get({}, 'polluted')).toBeUndefined();
+  });
+
+  it('falls back without throwing when storage reads or writes raise exceptions', () => {
+    const readFailure = new MemoryStorage();
+    readFailure.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+    readFailure.throwOnGet.add(STORAGE_KEY);
+    expect(() => loadPersistedState(readFailure)).not.toThrow();
+    expect(loadPersistedState(readFailure)).toEqual(EMPTY_PERSISTED_STATE);
+    expect(readFailure.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+    expect(readFailure.touchedKeys).not.toContain(CURRENT_APP_KEY);
+
+    const writeFailure = new MemoryStorage();
+    writeFailure.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+    writeFailure.throwOnSet.add(STORAGE_KEY);
+    expect(() => savePersistedState(writeFailure, persistedState())).not.toThrow();
+    expect(writeFailure.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+    expect(writeFailure.touchedKeys).toEqual([STORAGE_KEY]);
+  });
+});
