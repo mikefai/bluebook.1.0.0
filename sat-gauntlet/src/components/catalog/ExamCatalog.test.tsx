@@ -299,6 +299,90 @@ describe('ExamCatalog', () => {
     }
   });
 
+  it('keeps a failed-to-save attempt authoritative for Resume and conflicting starts', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    const createSessionSpy = vi.spyOn(sessionApi, 'createSession');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    });
+    render(<AppShell repository={repository} />);
+
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice mode/i }));
+    expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+    expect(createSessionSpy).toHaveBeenCalledExactlyOnceWith(11, 'practice', NOW_MS);
+
+    await user.click(screen.getByRole('button', { name: /start exam 12/i }));
+    await user.click(screen.getByRole('button', { name: /practice mode/i }));
+
+    expect(repository.get).not.toHaveBeenCalledWith(12);
+    expect(createSessionSpy).toHaveBeenCalledExactlyOnceWith(11, 'practice', NOW_MS);
+    expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /resume exam 12/i })).not.toBeInTheDocument();
+  });
+
+  it('honors a newer nonempty persisted session after an in-memory write failure', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    });
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice mode/i }));
+
+    setItem.mockRestore();
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: createSession(12, 'timed', NOW_MS + 1),
+      completedAttempts: [],
+    });
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: GAUNTLET_STORAGE_KEY,
+          newValue: localStorage.getItem(GAUNTLET_STORAGE_KEY),
+          storageArea: localStorage,
+        }),
+      );
+    });
+
+    expect(screen.getByRole('button', { name: /resume exam 12/i })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /resume exam 11/i })).not.toBeInTheDocument();
+  });
+
+  it('does not restart a stale Resume request when its active session disappeared', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: createSession(11, 'practice', NOW_MS),
+      completedAttempts: [],
+    });
+    render(<AppShell repository={repository} />);
+    expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: null,
+      completedAttempts: [],
+    });
+    const createSessionSpy = vi.spyOn(sessionApi, 'createSession');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+
+    expect(screen.getByRole('status')).toHaveTextContent(/no longer active/i);
+    expect(repository.get).not.toHaveBeenCalled();
+    expect(createSessionSpy).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(loadPersistedState(localStorage).activeSession).toBeNull();
+  });
+
   it('uses a named modal dialog, traps keyboard focus, and restores focus to the invoking card on Escape', async () => {
     const user = userEvent.setup();
     const repository = fakeRepository();

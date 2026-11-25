@@ -122,6 +122,16 @@ function expectSafeFallback(storage: MemoryStorage): void {
 }
 
 describe('attemptStore', () => {
+  it('reports whether persisted state was written successfully', () => {
+    const state = persistedState();
+    const successfulStorage = new MemoryStorage();
+    const failedStorage = new MemoryStorage();
+    failedStorage.throwOnSet.add(STORAGE_KEY);
+
+    expect(savePersistedState(successfulStorage, state)).toBe(true);
+    expect(savePersistedState(failedStorage, state)).toBe(false);
+  });
+
   it('serializes the active attempt and completed history under only the versioned Gauntlet key', () => {
     const storage = new MemoryStorage();
     storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);

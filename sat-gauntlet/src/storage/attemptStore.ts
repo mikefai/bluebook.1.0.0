@@ -607,13 +607,15 @@ export function loadPersistedState(storage: Storage): PersistedState {
   }
 }
 
-export function savePersistedState(storage: Storage, state: PersistedState): void {
+export function savePersistedState(storage: Storage, state: PersistedState): boolean {
   try {
-    if (!isPersistedState(state)) return;
+    if (!isPersistedState(state)) return false;
     const serialized = JSON.stringify(state);
-    if (typeof serialized !== 'string') return;
+    if (typeof serialized !== 'string') return false;
     storage.setItem(GAUNTLET_STORAGE_KEY, serialized);
+    return true;
   } catch {
     // A storage failure must not stop the session or alter any other application's key.
+    return false;
   }
 }

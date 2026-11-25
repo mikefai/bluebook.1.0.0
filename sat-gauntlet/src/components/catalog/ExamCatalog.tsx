@@ -4,11 +4,13 @@ import type { SessionMode, SessionState } from '../../session/sessionReducer';
 import type { CompletedAttempt } from '../../storage/attemptStore';
 import { StartExamDialog } from './StartExamDialog';
 
+export type ExamSelectionIntent = 'start' | 'resume';
+
 interface ExamCatalogProps {
   readonly summaries: readonly ExamSummary[];
   readonly history: readonly CompletedAttempt[];
   readonly activeSession: SessionState | null;
-  readonly onChoose: (examId: ExamId, mode: SessionMode) => void;
+  readonly onChoose: (examId: ExamId, mode: SessionMode, intent: ExamSelectionIntent) => void;
 }
 
 function bestAttemptByExam(
@@ -56,7 +58,7 @@ export function ExamCatalog({
     if (dialogExamId === null) return;
     const examId = dialogExamId;
     setDialogExamId(null);
-    onChoose(examId, mode);
+    onChoose(examId, mode, 'start');
   };
 
   const selectedExamId = dialogExamId;
@@ -122,7 +124,7 @@ export function ExamCatalog({
                     className="button button-secondary"
                     type="button"
                     aria-label={`Resume exam ${summary.id}`}
-                    onClick={() => onChoose(summary.id, activeSession.mode)}
+                    onClick={() => onChoose(summary.id, activeSession.mode, 'resume')}
                   >
                     Resume exam {summary.id}
                   </button>

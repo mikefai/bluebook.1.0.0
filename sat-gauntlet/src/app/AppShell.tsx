@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ExamCatalog } from '../components/catalog/ExamCatalog';
+import { ExamCatalog, type ExamSelectionIntent } from '../components/catalog/ExamCatalog';
 import type { Exam, ExamId, ExamRepository } from '../domain/types';
 import { createSession, type SessionMode } from '../session/sessionReducer';
 import {
@@ -47,10 +47,31 @@ function readPersistedState(fallback: PersistedState): PersistedStateRead {
   }
 }
 
+function preferUnsavedSession(
+  latest: PersistedStateRead,
+  unsaved: PersistedState | null,
+): { readonly state: PersistedState; readonly clearUnsaved: boolean } {
+  if (unsaved === null) return { state: latest.state, clearUnsaved: false };
+  if (!latest.canWrite) return { state: unsaved, clearUnsaved: false };
+
+  const storedSession = latest.state.activeSession;
+  const unsavedSession = unsaved.activeSession;
+  if (
+    storedSession !== null &&
+    unsavedSession !== null &&
+    storedSession.stageStartedAtMs >= unsavedSession.stageStartedAtMs
+  ) {
+    return { state: latest.state, clearUnsaved: true };
+  }
+
+  return { state: unsaved, clearUnsaved: false };
+}
+
 export function AppShell({ repository }: AppShellProps): JSX.Element {
   const [persisted, setPersisted] = useState(() => readPersistedState(emptyPersistedState()).state);
   const persistedRef = useRef(persisted);
   persistedRef.current = persisted;
+  const unsavedStateRef = useRef<PersistedState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const summaries = useMemo(() => repository.list(), [repository]);
 
@@ -61,27 +82,55 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       if (event.key !== GAUNTLET_STORAGE_KEY) return;
       const latest = readPersistedState(persistedRef.current);
       if (!latest.canWrite) return;
-      persistedRef.current = latest.state;
-      setPersisted(latest.state);
+      const reconciled = preferUnsavedSession(latest, unsavedStateRef.current);
+      if (reconciled.clearUnsaved) unsavedStateRef.current = null;
+      persistedRef.current = reconciled.state;
+      setPersisted(reconciled.state);
     };
 
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const chooseExam = (examId: ExamId, mode: SessionMode): void => {
-    const current = readPersistedState(persistedRef.current);
-    const currentState = current.state;
+  const chooseExam = (
+    examId: ExamId,
+    mode: SessionMode,
+    intent: ExamSelectionIntent,
+  ): void => {
+    const latest = readPersistedState(persistedRef.current);
+    const reconciled = preferUnsavedSession(latest, unsavedStateRef.current);
+    if (reconciled.clearUnsaved) unsavedStateRef.current = null;
+    const currentState = reconciled.state;
     persistedRef.current = currentState;
     setPersisted(currentState);
 
     const savedSession = currentState.activeSession;
+    if (intent === 'resume') {
+      if (
+        savedSession === null ||
+        savedSession.examId !== examId ||
+        savedSession.mode !== mode
+      ) {
+        setNotice(`Exam ${examId} is no longer active. Start it again if you want a new attempt.`);
+        return;
+      }
+
+      const exam: Exam | undefined = repository.get(examId);
+      if (!exam) {
+        setNotice(`Exam ${examId} content is not available yet.`);
+        return;
+      }
+
+      setNotice(`Exam ${examId} resumed. Your saved progress is ready.`);
+      return;
+    }
+
     if (savedSession && savedSession.examId !== examId) {
       setNotice(`Resume Exam ${savedSession.examId} before starting another exam.`);
       return;
     }
 
-    if (savedSession?.examId === examId && savedSession.mode !== mode) {
+    if (savedSession?.examId === examId) {
       setNotice(`Exam ${examId} is already active in ${savedSession.mode} mode. Resume it to continue.`);
       return;
     }
@@ -92,16 +141,14 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       return;
     }
 
-    if (savedSession?.examId === examId) {
-      setNotice(`Exam ${examId} resumed. Your saved progress is ready.`);
-      return;
-    }
-
     const activeSession = createSession(examId, mode, Date.now());
     const nextState = { ...currentState, activeSession };
     persistedRef.current = nextState;
     setPersisted(nextState);
-    if (current.canWrite && current.storage) savePersistedState(current.storage, nextState);
+    const saved = latest.canWrite && latest.storage
+      ? savePersistedState(latest.storage, nextState)
+      : false;
+    unsavedStateRef.current = saved ? null : nextState;
     setNotice(`Exam ${examId} started in ${mode} mode.`);
   };
 
