@@ -407,7 +407,13 @@ function rollupAnswers(value: unknown, examId: ExamId): AnswerRollup | null {
   return { nonblank, readingWriting, math };
 }
 
-function isPacingConsistent(value: unknown, examId: ExamId, questionTotal: number): boolean {
+function isPacingConsistent(
+  value: unknown,
+  examId: ExamId,
+  questionTotal: number,
+  readingWritingTotal: number,
+  mathTotal: number,
+): boolean {
   if (!hasExactKeys(value, ['secondsByQuestion', 'totalSeconds', 'averageSeconds'])) return false;
   const pacing = value;
   if (
@@ -421,8 +427,15 @@ function isPacingConsistent(value: unknown, examId: ExamId, questionTotal: numbe
   let totalSeconds = 0;
   let averageSeconds = 0;
   let count = 0;
-  for (const seconds of Object.values(pacing.secondsByQuestion)) {
+  let readingWritingCount = 0;
+  let mathCount = 0;
+  for (const [questionId, seconds] of Object.entries(pacing.secondsByQuestion)) {
     if (count >= questionTotal) return false;
+    const location = parseGauntletQuestionId(questionId);
+    if (!location) return false;
+    if (location.section === 'rw') readingWritingCount += 1;
+    else mathCount += 1;
+    if (readingWritingCount > readingWritingTotal || mathCount > mathTotal) return false;
     const normalizedSeconds = seconds === 0 ? 0 : seconds;
     count += 1;
     const nextTotal = totalSeconds + normalizedSeconds;
@@ -447,8 +460,6 @@ function isAttemptResult(value: unknown, examId: ExamId): value is AttemptResult
     result.raw.total !== result.raw.readingWriting + result.raw.math ||
     !isNonnegativeInteger(result.omitted) ||
     result.omitted > 98 ||
-    !isNonnegativeInteger(result.omitted) ||
-    result.omitted > 98 ||
     !isAccuracyRecord(result.domainAccuracy, DOMAINS) ||
     !isAccuracyRecord(result.skillAccuracy)
   ) {
@@ -464,19 +475,29 @@ function isAttemptResult(value: unknown, examId: ExamId): value is AttemptResult
   if (
     questionTotal !== skillTotals.total ||
     domainTotals.readingWritingTotal + domainTotals.mathTotal !== questionTotal ||
+    domainTotals.readingWritingTotal > 54 ||
+    domainTotals.mathTotal > 44 ||
     domainTotals.correct !== result.raw.total ||
     skillTotals.correct !== result.raw.total ||
     domainTotals.readingWritingCorrect !== result.raw.readingWriting ||
     domainTotals.mathCorrect !== result.raw.math ||
     result.omitted !== questionTotal - answerTotals.nonblank ||
     result.raw.total > answerTotals.nonblank ||
+    answerTotals.readingWriting > domainTotals.readingWritingTotal ||
+    answerTotals.math > domainTotals.mathTotal ||
     result.raw.readingWriting > answerTotals.readingWriting ||
     result.raw.math > answerTotals.math
   ) {
     return false;
   }
 
-  return isPacingConsistent(result.pacing, examId, questionTotal);
+  return isPacingConsistent(
+    result.pacing,
+    examId,
+    questionTotal,
+    domainTotals.readingWritingTotal,
+    domainTotals.mathTotal,
+  );
 }
 
 function isCompletedAttempt(value: unknown): value is CompletedAttempt {
@@ -509,11 +530,38 @@ function isPersistedState(value: unknown): value is PersistedState {
   return true;
 }
 
+const LEGACY_SESSION_KEYS = [
+  'examId',
+  'mode',
+  'stage',
+  'stageStartedAtMs',
+  'deadlineMs',
+  'currentQuestionIndex',
+  'answers',
+  'notes',
+  'highlights',
+  'flaggedQuestionIds',
+  'submittedStages',
+] as const;
+
+/** Normalize only the immediately previous V1 shape that predates per-question timing. */
+function normalizePreviousV1Session(value: unknown): unknown {
+  if (!hasExactKeys(value, ['version', 'activeSession', 'completedAttempts'])) return value;
+  if (value.version !== 1 || value.activeSession === null) return value;
+  if (!hasExactKeys(value.activeSession, LEGACY_SESSION_KEYS)) return value;
+
+  return {
+    version: value.version,
+    activeSession: { ...value.activeSession, secondsByQuestion: {} },
+    completedAttempts: value.completedAttempts,
+  };
+}
+
 export function loadPersistedState(storage: Storage): PersistedState {
   try {
     const serialized = storage.getItem(GAUNTLET_STORAGE_KEY);
     if (serialized === null) return emptyPersistedState();
-    const parsed: unknown = JSON.parse(serialized);
+    const parsed: unknown = normalizePreviousV1Session(JSON.parse(serialized));
     if (!isPersistedState(parsed)) return emptyPersistedState();
     return parsed;
   } catch {

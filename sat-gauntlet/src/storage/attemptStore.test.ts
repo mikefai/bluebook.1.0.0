@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { scoreAttempt } from '../domain/scoreAttempt';
 import { createSession } from '../session/sessionReducer';
+import { validExam } from '../test/fixtures';
 import {
   loadPersistedState,
   savePersistedState,
@@ -197,6 +199,51 @@ describe('attemptStore', () => {
       };
       expectSafeFallback(storageWithPayload(JSON.stringify(invalidState)));
     }
+  });
+
+  it('normalizes only a valid previous-format V1 session missing secondsByQuestion', () => {
+    const currentState = persistedState();
+    const activeSession = currentState.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+    const legacySession = Object.fromEntries(
+      Object.entries(activeSession).filter(([key]) => key !== 'secondsByQuestion'),
+    );
+    const legacyState = { ...currentState, activeSession: legacySession };
+    const legacyBytes = JSON.stringify(legacyState);
+    const storage = storageWithPayload(legacyBytes);
+
+    const loaded = loadPersistedState(storage);
+
+    expect(loaded).toEqual({
+      ...currentState,
+      activeSession: { ...activeSession, secondsByQuestion: {} },
+    });
+    expect(loaded.activeSession?.deadlineMs).toBe(1_921_000);
+    expect(loaded.activeSession?.answers).toEqual({ 'sat11-rw-m1-01': 'B' });
+    expect(loaded.activeSession?.notes).toEqual({ 'sat11-rw-m1-01': 'Recheck the evidence.' });
+    expect(loaded.activeSession?.highlights).toEqual({
+      'sat11-rw-m1-01': [{ start: 4, end: 16, text: 'the evidence' }],
+    });
+    expect(loaded.completedAttempts).toEqual([completedAttempt()]);
+    expect(storage.peek(STORAGE_KEY)).toBe(legacyBytes);
+
+    const invalidExtra = {
+      ...legacyState,
+      activeSession: { ...legacySession, unexpected: true },
+    };
+    expectSafeFallback(storageWithPayload(JSON.stringify(invalidExtra)));
+    const invalidMissingOther = {
+      ...legacyState,
+      activeSession: Object.fromEntries(
+        Object.entries(legacySession).filter(([key]) => key !== 'notes'),
+      ),
+    };
+    expectSafeFallback(storageWithPayload(JSON.stringify(invalidMissingOther)));
+    const invalidUnsafeKey = {
+      ...legacyState,
+      activeSession: Object.fromEntries([...Object.entries(legacySession), ['__proto__', true]]),
+    };
+    expectSafeFallback(storageWithPayload(JSON.stringify(invalidUnsafeKey)));
   });
 
   it('falls back for corrupt JSON and non-object top-level values without touching the current app key', () => {
@@ -406,6 +453,85 @@ describe('attemptStore', () => {
       expect(storage.peek(STORAGE_KEY)).toBe(previousBytes);
       expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
     }
+  });
+
+  it('rejects answers and timing IDs from an unrepresented section without replacing saved bytes', () => {
+    const state = persistedState();
+    const impossibleState = {
+      ...state,
+      completedAttempts: [
+        {
+          ...completedAttempt(),
+          result: {
+            answers: { 'sat11-math-m1-01': 'D' },
+            raw: { readingWriting: 0, math: 0, total: 0 },
+            omitted: 0,
+            domainAccuracy: { 'craft-and-structure': { correct: 0, total: 1, percentage: 0 } },
+            skillAccuracy: { inference: { correct: 0, total: 1, percentage: 0 } },
+            pacing: {
+              secondsByQuestion: { 'sat11-math-m1-01': 12 },
+              totalSeconds: 12,
+              averageSeconds: 12,
+            },
+          },
+        },
+      ],
+    };
+    const previousBytes = JSON.stringify(state);
+    const storage = new MemoryStorage();
+    storage.seed(STORAGE_KEY, previousBytes);
+    storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+
+    expectSafeFallback(storageWithPayload(JSON.stringify(impossibleState)));
+    expect(() => savePersistedState(storage, impossibleState as unknown as PersistedState)).not.toThrow();
+    expect(storage.peek(STORAGE_KEY)).toBe(previousBytes);
+    expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+  });
+
+  it('rejects section summaries beyond SAT section capacities but preserves full valid scoreAttempt histories', () => {
+    const state = persistedState();
+    const tooManyMathQuestions = {
+      ...state,
+      completedAttempts: [
+        {
+          ...completedAttempt(),
+          result: {
+            answers: {},
+            raw: { readingWriting: 0, math: 0, total: 0 },
+            omitted: 98,
+            domainAccuracy: { algebra: { correct: 0, total: 98, percentage: 0 } },
+            skillAccuracy: { algebra: { correct: 0, total: 98, percentage: 0 } },
+            pacing: { secondsByQuestion: {}, totalSeconds: 0, averageSeconds: 0 },
+          },
+        },
+      ],
+    };
+    const previousBytes = JSON.stringify(state);
+    const storage = new MemoryStorage();
+    storage.seed(STORAGE_KEY, previousBytes);
+
+    expectSafeFallback(storageWithPayload(JSON.stringify(tooManyMathQuestions)));
+    expect(() => savePersistedState(storage, tooManyMathQuestions as unknown as PersistedState)).not.toThrow();
+    expect(storage.peek(STORAGE_KEY)).toBe(previousBytes);
+
+    const exam = validExam(11);
+    const answers = Object.fromEntries(
+      exam.questions.map((question) => [
+        question.id,
+        question.format === 'mc' ? question.correctAnswer : question.acceptedAnswers[0]!,
+      ]),
+    );
+    const secondsByQuestion = Object.fromEntries(exam.questions.map((question) => [question.id, 12]));
+    const validAttempt: CompletedAttempt = {
+      ...completedAttempt(),
+      result: scoreAttempt(exam, answers, secondsByQuestion),
+    };
+    const fullValidState: PersistedState = {
+      ...state,
+      completedAttempts: [validAttempt],
+    };
+    savePersistedState(storage, fullValidState);
+    expect(loadPersistedState(storage)).toEqual(fullValidState);
   });
 
   it('rejects invalid highlight ranges on load and save without replacing valid bytes', () => {
