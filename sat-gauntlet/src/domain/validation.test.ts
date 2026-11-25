@@ -300,6 +300,17 @@ describe('adversarial SAT exam validation', () => {
       .toBe(false);
   });
 
+  it('blocks spaced Unicode repeating-decimal ellipses in reused Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Express 0.333… as a fraction.',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Express 0.777 … as a fraction.',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
+  });
+
   it('preserves three-dot repeating-decimal notation in Math templates', () => {
     const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
       stem: 'Write as a fraction: 0.333...',
@@ -310,6 +321,17 @@ describe('adversarial SAT exam validation', () => {
 
     expect(validateExamSet([first, second]).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
       .toBe(false);
+  });
+
+  it('blocks spaced three-dot repeating-decimal notation in reused Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Express 0.333... as a fraction.',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Express 0.777 ... as a fraction.',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
   });
 
   it('canonicalizes optional whitespace before terminal question marks in Math templates', () => {

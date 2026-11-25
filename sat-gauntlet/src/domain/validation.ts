@@ -122,9 +122,9 @@ function normalizedMathTemplate(stem: unknown): string | undefined {
   });
   if (numericLiteralCount === 0) return undefined;
 
-  // Protect an attached repeat mark before NFKC expands U+2026 into periods.
+  // Protect a repeat mark, including optional separating whitespace, before NFKC expands U+2026.
   const withRepeatingDecimalMarkers = withPlaceholders.replace(
-    /(?<=satnumber)(?:…|\.{3})(?=$|[^\p{L}\p{N}])/gu,
+    /(?<=satnumber)\s*(?:…|\.{3})(?=$|[^\p{L}\p{N}])/gu,
     REPEATING_DECIMAL_MARKER,
   );
 
