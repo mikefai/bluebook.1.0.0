@@ -5,7 +5,14 @@ import type {
   DomainId,
   ExamId,
 } from '../domain/types';
-import type { ModuleStage, SessionMode, SessionStage, SessionState } from '../session/sessionReducer';
+import {
+  isValidHighlightRanges,
+  parseGauntletQuestionId,
+  type ModuleStage,
+  type SessionMode,
+  type SessionStage,
+  type SessionState,
+} from '../session/sessionReducer';
 
 export const GAUNTLET_STORAGE_KEY = 'SAT_GAUNTLET_11_15_STATE_V1';
 export const MAX_NOTES_AND_HIGHLIGHTS_BYTES = 5 * 1024 * 1024;
@@ -62,6 +69,12 @@ const EXPECTED_SUBMISSIONS: Readonly<Record<SessionStage, readonly ModuleStage[]
   'math-m2': ['rw-m1', 'rw-m2', 'math-m1'],
   complete: ['rw-m1', 'rw-m2', 'math-m1', 'math-m2'],
 };
+const READING_WRITING_DOMAINS = new Set<DomainId>([
+  'craft-and-structure',
+  'information-and-ideas',
+  'expression-of-ideas',
+  'standard-english-conventions',
+]);
 
 function emptyPersistedState(): PersistedState {
   return { version: 1, activeSession: null, completedAttempts: [] };
@@ -146,30 +159,85 @@ function isExpectedModuleStage(value: unknown): value is ModuleStage {
   return MODULE_STAGES.includes(value as ModuleStage);
 }
 
-function isHighlightRanges(value: unknown): boolean {
-  if (!isDenseArray(value)) return false;
-  return value.every(
-    (range) =>
-      hasExactKeys(range, ['start', 'end', 'text']) &&
-      isNonnegativeInteger(range.start) &&
-      isNonnegativeInteger(range.end) &&
-      range.end >= range.start &&
-      typeof range.text === 'string',
+function isQuestionIdForExam(questionId: string, examId: ExamId): boolean {
+  return parseGauntletQuestionId(questionId)?.examId === examId;
+}
+
+function isQuestionIdInSessionScope(questionId: string, examId: ExamId, stage: SessionStage): boolean {
+  const location = parseGauntletQuestionId(questionId);
+  if (!location || location.examId !== examId) return false;
+  const questionStageIndex =
+    location.section === 'rw'
+      ? location.module - 1
+      : location.module + 1;
+  const activeStageIndex: Readonly<Record<SessionStage, number>> = {
+    'rw-m1': 0,
+    'rw-m2': 1,
+    break: 1,
+    'math-m1': 2,
+    'math-m2': 3,
+    complete: 3,
+  };
+  return questionStageIndex <= activeStageIndex[stage];
+}
+
+function isQuestionAnswerRecord(
+  value: unknown,
+  examId: ExamId,
+  stage: SessionStage,
+): value is AttemptAnswers {
+  return (
+    isStringRecord(value, true) &&
+    Object.keys(value).every((questionId) => isQuestionIdInSessionScope(questionId, examId, stage))
   );
 }
 
-function isHighlightsRecord(value: unknown): boolean {
+function isQuestionStringRecord(
+  value: unknown,
+  examId: ExamId,
+  stage: SessionStage,
+): value is Record<string, string> {
+  return (
+    isStringRecord(value) &&
+    Object.keys(value).every((questionId) => isQuestionIdInSessionScope(questionId, examId, stage))
+  );
+}
+
+function isQuestionNumberRecord(
+  value: unknown,
+  examId: ExamId,
+  stage?: SessionStage,
+): value is Record<string, number> {
+  return (
+    isSafeRecord(value) &&
+    Object.entries(value).every(
+      ([questionId, seconds]) =>
+        (stage === undefined
+          ? isQuestionIdForExam(questionId, examId)
+          : isQuestionIdInSessionScope(questionId, examId, stage)) && isFiniteNonnegative(seconds),
+    )
+  );
+}
+
+function isHighlightsRecord(value: unknown, examId: ExamId, stage: SessionStage): boolean {
   if (!isSafeRecord(value)) return false;
   return Object.entries(value).every(
-    ([questionId, ranges]) => isSafeIdentifier(questionId) && isHighlightRanges(ranges),
+    ([questionId, ranges]) =>
+      isQuestionIdInSessionScope(questionId, examId, stage) && isValidHighlightRanges(ranges),
   );
 }
 
-function isFlagList(value: unknown): value is string[] {
+function isFlagList(value: unknown, examId: ExamId, stage: SessionStage): value is string[] {
   if (!isDenseArray(value)) return false;
   const seen = new Set<string>();
   for (const questionId of value) {
-    if (!isSafeIdentifier(questionId) || seen.has(questionId)) return false;
+    if (
+      !isSafeIdentifier(questionId) ||
+      !isQuestionIdInSessionScope(questionId, examId, stage) ||
+      seen.has(questionId)
+    ) {
+      return false;
+    }
     seen.add(questionId);
   }
   return true;
@@ -194,6 +262,7 @@ function isSessionState(value: unknown): value is SessionState {
       'answers',
       'notes',
       'highlights',
+      'secondsByQuestion',
       'flaggedQuestionIds',
       'submittedStages',
     ])
@@ -207,11 +276,17 @@ function isSessionState(value: unknown): value is SessionState {
     !isMode(session.mode) ||
     !isExpectedStage(session.stage) ||
     !isFiniteNonnegative(session.stageStartedAtMs) ||
-    !isNonnegativeInteger(session.currentQuestionIndex) ||
-    !isStringRecord(session.answers, true) ||
-    !isStringRecord(session.notes) ||
-    !isHighlightsRecord(session.highlights) ||
-    !isFlagList(session.flaggedQuestionIds) ||
+    !isNonnegativeInteger(session.currentQuestionIndex)
+  ) {
+    return false;
+  }
+  const examId = session.examId;
+  if (
+    !isQuestionAnswerRecord(session.answers, examId, session.stage) ||
+    !isQuestionStringRecord(session.notes, examId, session.stage) ||
+    !isHighlightsRecord(session.highlights, examId, session.stage) ||
+    !isQuestionNumberRecord(session.secondsByQuestion, examId, session.stage) ||
+    !isFlagList(session.flaggedQuestionIds, examId, session.stage) ||
     !isDenseArray(session.submittedStages)
   ) {
     return false;
@@ -269,13 +344,100 @@ function isAccuracyRecord(value: unknown, allowedKeys?: readonly string[]): bool
   );
 }
 
-function isAttemptResult(value: unknown): value is AttemptResult {
+interface AccuracyRollup {
+  readonly total: number;
+  readonly correct: number;
+  readonly readingWritingTotal: number;
+  readonly readingWritingCorrect: number;
+  readonly mathTotal: number;
+  readonly mathCorrect: number;
+}
+
+function rollupAccuracy(value: unknown, isDomain: boolean): AccuracyRollup | null {
+  if (!isSafeRecord(value)) return null;
+  let total = 0;
+  let correct = 0;
+  let readingWritingTotal = 0;
+  let readingWritingCorrect = 0;
+  let mathTotal = 0;
+  let mathCorrect = 0;
+
+  for (const [key, rawSummary] of Object.entries(value)) {
+    if (!isAccuracySummary(rawSummary)) return null;
+    const summary = rawSummary;
+    total += summary.total;
+    correct += summary.correct;
+    if (isDomain && READING_WRITING_DOMAINS.has(key as DomainId)) {
+      readingWritingTotal += summary.total;
+      readingWritingCorrect += summary.correct;
+    } else if (isDomain) {
+      mathTotal += summary.total;
+      mathCorrect += summary.correct;
+    }
+    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(correct) || total > 98) return null;
+  }
+
+  return { total, correct, readingWritingTotal, readingWritingCorrect, mathTotal, mathCorrect };
+}
+
+interface AnswerRollup {
+  readonly nonblank: number;
+  readonly readingWriting: number;
+  readonly math: number;
+}
+
+function rollupAnswers(value: unknown, examId: ExamId): AnswerRollup | null {
+  if (
+    !isStringRecord(value, true) ||
+    !Object.keys(value).every((questionId) => isQuestionIdForExam(questionId, examId))
+  ) {
+    return null;
+  }
+  let nonblank = 0;
+  let readingWriting = 0;
+  let math = 0;
+  for (const [questionId, answer] of Object.entries(value)) {
+    if (typeof answer !== 'string' || answer.trim().length === 0) continue;
+    const location = parseGauntletQuestionId(questionId);
+    if (!location) return null;
+    nonblank += 1;
+    if (location.section === 'rw') readingWriting += 1;
+    else math += 1;
+  }
+  return { nonblank, readingWriting, math };
+}
+
+function isPacingConsistent(value: unknown, examId: ExamId, questionTotal: number): boolean {
+  if (!hasExactKeys(value, ['secondsByQuestion', 'totalSeconds', 'averageSeconds'])) return false;
+  const pacing = value;
+  if (
+    !isQuestionNumberRecord(pacing.secondsByQuestion, examId) ||
+    !isFiniteNonnegative(pacing.totalSeconds) ||
+    !isFiniteNonnegative(pacing.averageSeconds)
+  ) {
+    return false;
+  }
+
+  let totalSeconds = 0;
+  let averageSeconds = 0;
+  let count = 0;
+  for (const seconds of Object.values(pacing.secondsByQuestion)) {
+    if (count >= questionTotal) return false;
+    const normalizedSeconds = seconds === 0 ? 0 : seconds;
+    count += 1;
+    const nextTotal = totalSeconds + normalizedSeconds;
+    totalSeconds = Number.isFinite(nextTotal) ? nextTotal : Number.MAX_VALUE;
+    averageSeconds += (normalizedSeconds - averageSeconds) / count;
+  }
+  return pacing.totalSeconds === totalSeconds && pacing.averageSeconds === averageSeconds;
+}
+
+function isAttemptResult(value: unknown, examId: ExamId): value is AttemptResult {
   if (!hasExactKeys(value, ['answers', 'raw', 'omitted', 'domainAccuracy', 'skillAccuracy', 'pacing'])) {
     return false;
   }
   const result = value;
   if (
-    !isStringRecord(result.answers, true) ||
     !hasExactKeys(result.raw, ['readingWriting', 'math', 'total']) ||
     !isNonnegativeInteger(result.raw.readingWriting) ||
     result.raw.readingWriting > 54 ||
@@ -285,25 +447,36 @@ function isAttemptResult(value: unknown): value is AttemptResult {
     result.raw.total !== result.raw.readingWriting + result.raw.math ||
     !isNonnegativeInteger(result.omitted) ||
     result.omitted > 98 ||
+    !isNonnegativeInteger(result.omitted) ||
+    result.omitted > 98 ||
     !isAccuracyRecord(result.domainAccuracy, DOMAINS) ||
     !isAccuracyRecord(result.skillAccuracy)
   ) {
     return false;
   }
 
-  if (!hasExactKeys(result.pacing, ['secondsByQuestion', 'totalSeconds', 'averageSeconds'])) return false;
-  const pacing = result.pacing;
+  const domainTotals = rollupAccuracy(result.domainAccuracy, true);
+  const skillTotals = rollupAccuracy(result.skillAccuracy, false);
+  const answerTotals = rollupAnswers(result.answers, examId);
+  if (!domainTotals || !skillTotals || !answerTotals) return false;
+
+  const questionTotal = domainTotals.total;
   if (
-    !isSafeRecord(pacing.secondsByQuestion) ||
-    !Object.entries(pacing.secondsByQuestion).every(
-      ([questionId, seconds]) => isSafeIdentifier(questionId) && isFiniteNonnegative(seconds),
-    ) ||
-    !isFiniteNonnegative(pacing.totalSeconds) ||
-    !isFiniteNonnegative(pacing.averageSeconds)
+    questionTotal !== skillTotals.total ||
+    domainTotals.readingWritingTotal + domainTotals.mathTotal !== questionTotal ||
+    domainTotals.correct !== result.raw.total ||
+    skillTotals.correct !== result.raw.total ||
+    domainTotals.readingWritingCorrect !== result.raw.readingWriting ||
+    domainTotals.mathCorrect !== result.raw.math ||
+    result.omitted !== questionTotal - answerTotals.nonblank ||
+    result.raw.total > answerTotals.nonblank ||
+    result.raw.readingWriting > answerTotals.readingWriting ||
+    result.raw.math > answerTotals.math
   ) {
     return false;
   }
-  return true;
+
+  return isPacingConsistent(result.pacing, examId, questionTotal);
 }
 
 function isCompletedAttempt(value: unknown): value is CompletedAttempt {
@@ -313,7 +486,7 @@ function isCompletedAttempt(value: unknown): value is CompletedAttempt {
     isExamId(value.examId) &&
     isMode(value.mode) &&
     isFiniteNonnegative(value.completedAtMs) &&
-    isAttemptResult(value.result)
+    isAttemptResult(value.result, value.examId)
   );
 }
 

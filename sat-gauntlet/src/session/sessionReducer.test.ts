@@ -15,6 +15,7 @@ describe('sessionReducer', () => {
       answers: {},
       notes: {},
       highlights: {},
+      secondsByQuestion: {},
       flaggedQuestionIds: [],
       submittedStages: [],
     });
@@ -149,6 +150,15 @@ describe('sessionReducer', () => {
     for (const action of lockedActions) {
       expect(() => sessionReducer(submitted, action)).toThrow(/submitted module/i);
     }
+
+    expect(() =>
+      sessionReducer(submitted, {
+        type: 'SET_ANSWER',
+        stage: 'rw-m2',
+        questionId: 'sat11-rw-m1-01',
+        answer: 'C',
+      }),
+    ).toThrow(/question id|module/i);
   });
 
   it('tracks navigation, sparse answers, notes, highlights, and flags only in the active module', () => {
@@ -191,6 +201,121 @@ describe('sessionReducer', () => {
     expect(Object.hasOwn(session.answers, 'sat11-rw-m1-08')).toBe(false);
   });
 
+  it('binds every question edit and timing action to a canonical ID for this exam and active module', () => {
+    const session = createSession(11, 'practice', 1_000);
+    const invalidQuestionActions: SessionAction[] = [
+      {
+        type: 'SET_ANSWER',
+        stage: 'rw-m1',
+        questionId: 'sat12-rw-m1-01',
+        answer: 'A',
+      },
+      {
+        type: 'SET_NOTE',
+        stage: 'rw-m1',
+        questionId: 'sat11-rw-m2-01',
+        note: 'wrong module',
+      },
+      {
+        type: 'SET_HIGHLIGHTS',
+        stage: 'rw-m1',
+        questionId: 'sat11-math-m1-01',
+        highlights: [{ start: 0, end: 1, text: 'x' }],
+      },
+      { type: 'TOGGLE_FLAG', stage: 'rw-m1', questionId: 'SAT11-rw-m1-01' },
+      { type: 'TOGGLE_FLAG', stage: 'rw-m1', questionId: '__proto__' },
+      {
+        type: 'ADD_QUESTION_TIME',
+        stage: 'rw-m1',
+        questionId: 'sat11-rw-m1-28',
+        elapsedSeconds: 1,
+      },
+    ];
+
+    for (const action of invalidQuestionActions) {
+      expect(() => sessionReducer(session, action)).toThrow(/question id|questionId|module|exam/i);
+    }
+  });
+
+  it('accumulates finite per-question elapsed seconds immutably and preserves them across stages', () => {
+    const initial = createSession(11, 'practice', 1_000);
+    const afterFirst = sessionReducer(initial, {
+      type: 'ADD_QUESTION_TIME',
+      stage: 'rw-m1',
+      questionId: 'sat11-rw-m1-01',
+      elapsedSeconds: 2.5,
+    });
+    const afterSecond = sessionReducer(afterFirst, {
+      type: 'ADD_QUESTION_TIME',
+      stage: 'rw-m1',
+      questionId: 'sat11-rw-m1-01',
+      elapsedSeconds: 3,
+    });
+
+    expect(initial.secondsByQuestion).toEqual({});
+    expect(afterFirst.secondsByQuestion).toEqual({ 'sat11-rw-m1-01': 2.5 });
+    expect(afterSecond.secondsByQuestion).toEqual({ 'sat11-rw-m1-01': 5.5 });
+
+    const nextStage = sessionReducer(afterSecond, {
+      type: 'SUBMIT_STAGE',
+      stage: 'rw-m1',
+      nowMs: 2_000,
+    });
+    expect(nextStage.secondsByQuestion).toEqual({ 'sat11-rw-m1-01': 5.5 });
+
+    for (const elapsedSeconds of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        sessionReducer(afterSecond, {
+          type: 'ADD_QUESTION_TIME',
+          stage: 'rw-m1',
+          questionId: 'sat11-rw-m1-01',
+          elapsedSeconds,
+        }),
+      ).toThrow(/elapsed|finite|nonnegative|overflow/i);
+    }
+
+    const nearOverflow = sessionReducer(initial, {
+      type: 'ADD_QUESTION_TIME',
+      stage: 'rw-m1',
+      questionId: 'sat11-rw-m1-01',
+      elapsedSeconds: Number.MAX_VALUE,
+    });
+    expect(() =>
+      sessionReducer(nearOverflow, {
+        type: 'ADD_QUESTION_TIME',
+        stage: 'rw-m1',
+        questionId: 'sat11-rw-m1-01',
+        elapsedSeconds: Number.MAX_VALUE,
+      }),
+    ).toThrow(/overflow|finite/i);
+  });
+
+  it('rejects malformed, sparse, and inconsistent highlight ranges before changing state', () => {
+    const session = createSession(11, 'practice', 1_000);
+    const sparseRanges = new Array(1);
+    const invalidRanges = [
+      sparseRanges,
+      [{ start: Number.MAX_SAFE_INTEGER + 1, end: Number.MAX_SAFE_INTEGER + 2, text: 'x' }],
+      [{ start: 0, end: 0, text: 'x' }],
+      [{ start: 0, end: 4, text: 'x' }],
+      [{ start: 0, end: 1, text: ' ' }],
+      [{ start: 0, end: 1, text: 'x', extra: true }],
+      [Object.assign(Object.create({ inherited: true }), { start: 0, end: 1, text: 'x' })],
+    ];
+
+    for (const highlights of invalidRanges) {
+      expect(() =>
+        sessionReducer(session, {
+          type: 'SET_HIGHLIGHTS',
+          stage: 'rw-m1',
+          questionId: 'sat11-rw-m1-01',
+          highlights,
+        } as SessionAction),
+      ).toThrow(/highlight/i);
+    }
+    expect(session.highlights).toEqual({});
+  });
+
   it('continues an untimed break explicitly without recording the break as a submitted module', () => {
     let session = createSession(11, 'practice', 1_000);
     session = sessionReducer(session, { type: 'SUBMIT_STAGE', stage: 'rw-m1', nowMs: 2_000 });
@@ -201,5 +326,39 @@ describe('sessionReducer', () => {
     session = sessionReducer(session, { type: 'CONTINUE_BREAK', stage: 'break', nowMs: 4_000 });
     expect(session.stage).toBe('math-m1');
     expect(session.submittedStages).toEqual(['rw-m1', 'rw-m2']);
+  });
+
+  it('converges when expiry and manual continuation race at the timed break deadline', () => {
+    let atBreak = createSession(11, 'timed', 1_000);
+    atBreak = sessionReducer(atBreak, { type: 'SUBMIT_STAGE', stage: 'rw-m1', nowMs: 2_000 });
+    atBreak = sessionReducer(atBreak, { type: 'SUBMIT_STAGE', stage: 'rw-m2', nowMs: 3_000 });
+    const breakDeadline = atBreak.deadlineMs;
+    if (breakDeadline === null) throw new Error('Expected a timed break deadline');
+
+    const expiredFirst = sessionReducer(atBreak, {
+      type: 'EXPIRE_STAGE',
+      stage: 'break',
+      nowMs: breakDeadline,
+    });
+    const expiryThenContinue = sessionReducer(expiredFirst, {
+      type: 'CONTINUE_BREAK',
+      stage: 'break',
+      nowMs: breakDeadline,
+    });
+
+    const continuedFirst = sessionReducer(atBreak, {
+      type: 'CONTINUE_BREAK',
+      stage: 'break',
+      nowMs: breakDeadline,
+    });
+    const continueThenExpiry = sessionReducer(continuedFirst, {
+      type: 'EXPIRE_STAGE',
+      stage: 'break',
+      nowMs: breakDeadline,
+    });
+
+    expect(expiryThenContinue).toEqual(continueThenExpiry);
+    expect(expiryThenContinue.stage).toBe('math-m1');
+    expect(expiryThenContinue.submittedStages).toEqual(['rw-m1', 'rw-m2']);
   });
 });

@@ -1,4 +1,4 @@
-import type { AttemptAnswers, ExamId } from '../domain/types';
+import type { AttemptAnswers, ExamId, ModuleId } from '../domain/types';
 
 export type SessionStage =
   | 'rw-m1'
@@ -18,6 +18,13 @@ export interface HighlightRange {
   readonly text: string;
 }
 
+export interface GauntletQuestionLocation {
+  readonly examId: ExamId;
+  readonly section: 'rw' | 'math';
+  readonly module: ModuleId;
+  readonly questionNumber: number;
+}
+
 export interface SessionState {
   readonly examId: ExamId;
   readonly mode: SessionMode;
@@ -28,6 +35,7 @@ export interface SessionState {
   readonly answers: AttemptAnswers;
   readonly notes: Readonly<Record<string, string>>;
   readonly highlights: Readonly<Record<string, readonly HighlightRange[]>>;
+  readonly secondsByQuestion: Readonly<Record<string, number>>;
   readonly flaggedQuestionIds: readonly string[];
   /** Reading and Writing and Math modules only; the break is never submitted. */
   readonly submittedStages: readonly ModuleStage[];
@@ -52,6 +60,12 @@ export type SessionAction =
       readonly stage: SessionStage;
       readonly questionId: string;
       readonly highlights: readonly HighlightRange[];
+    }
+  | {
+      readonly type: 'ADD_QUESTION_TIME';
+      readonly stage: SessionStage;
+      readonly questionId: string;
+      readonly elapsedSeconds: number;
     }
   | { readonly type: 'TOGGLE_FLAG'; readonly stage: SessionStage; readonly questionId: string }
   | { readonly type: 'SUBMIT_STAGE'; readonly stage: SessionStage; readonly nowMs: number }
@@ -116,14 +130,36 @@ function isModuleStage(stage: SessionStage): stage is ModuleStage {
   return (MODULE_STAGES as readonly SessionStage[]).includes(stage);
 }
 
-function safeQuestionId(questionId: string): void {
+export function parseGauntletQuestionId(value: unknown): GauntletQuestionLocation | null {
+  if (typeof value !== 'string') return null;
+  const match = /^sat(11|12|13|14|15)-(rw|math)-m([12])-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const examId = Number(match[1]);
+  const section = match[2] as GauntletQuestionLocation['section'];
+  const module = Number(match[3]) as ModuleId;
+  const questionNumber = Number(match[4]);
+  const maximum = section === 'rw' ? 27 : 22;
+  if (!isExamId(examId) || questionNumber < 1 || questionNumber > maximum) return null;
+
+  return { examId, section, module, questionNumber };
+}
+
+function assertQuestionMatchesStage(
+  state: SessionState,
+  stage: SessionStage,
+  questionId: string,
+): void {
+  const location = parseGauntletQuestionId(questionId);
+  const expectedSection = stage.startsWith('rw-') ? 'rw' : stage.startsWith('math-') ? 'math' : null;
+  const expectedModule = stage.endsWith('-m1') ? 1 : stage.endsWith('-m2') ? 2 : null;
   if (
-    typeof questionId !== 'string' ||
-    questionId.trim().length === 0 ||
-    questionId.length > 200 ||
-    UNSAFE_KEYS.has(questionId)
+    !location ||
+    location.examId !== state.examId ||
+    location.section !== expectedSection ||
+    location.module !== expectedModule
   ) {
-    throw new TypeError('questionId must be a safe, nonempty identifier');
+    throw new TypeError('questionId must identify a canonical question in this exam and active module');
   }
 }
 
@@ -151,6 +187,52 @@ function copyRecord<T>(source: Readonly<Record<string, T>>): Record<string, T> {
     });
   }
   return copy;
+}
+
+function hasExactPlainDataKeys(value: unknown, expected: readonly string[]): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  const ownKeys = Reflect.ownKeys(value);
+  if (
+    ownKeys.length !== expected.length ||
+    ownKeys.some((key) => typeof key !== 'string' || UNSAFE_KEYS.has(key)) ||
+    !expected.every((key) => Object.hasOwn(value, key))
+  ) {
+    return false;
+  }
+  return ownKeys.every((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return Boolean(descriptor?.enumerable && 'value' in descriptor);
+  });
+}
+
+function isDenseDataArray(value: unknown): value is readonly unknown[] {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false;
+  const ownKeys = Reflect.ownKeys(value);
+  if (ownKeys.length !== value.length + 1 || !ownKeys.includes('length')) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    const key = String(index);
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor?.enumerable || !('value' in descriptor)) return false;
+  }
+  return true;
+}
+
+/** Shared reducer/storage contract for selected passage ranges. */
+export function isValidHighlightRanges(value: unknown): value is readonly HighlightRange[] {
+  if (!isDenseDataArray(value)) return false;
+  return value.every(
+    (range) =>
+      hasExactPlainDataKeys(range, ['start', 'end', 'text']) &&
+      Number.isSafeInteger(range.start) &&
+      Number.isSafeInteger(range.end) &&
+      (range.start as number) >= 0 &&
+      (range.end as number) > (range.start as number) &&
+      typeof range.text === 'string' &&
+      range.text.trim().length > 0 &&
+      (range.end as number) - (range.start as number) === range.text.length,
+  );
 }
 
 function advance(
@@ -198,6 +280,7 @@ export function createSession(examId: ExamId, mode: SessionMode, nowMs: number):
     answers: {},
     notes: {},
     highlights: {},
+    secondsByQuestion: {},
     flaggedQuestionIds: [],
     submittedStages: [],
   };
@@ -225,7 +308,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     }
     case 'SET_ANSWER': {
       assertActiveStage(state, action.stage);
-      safeQuestionId(action.questionId);
+      assertQuestionMatchesStage(state, action.stage, action.questionId);
       if (action.answer !== undefined && typeof action.answer !== 'string') {
         throw new TypeError('answer must be a string or undefined');
       }
@@ -236,7 +319,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     }
     case 'SET_NOTE': {
       assertActiveStage(state, action.stage);
-      safeQuestionId(action.questionId);
+      assertQuestionMatchesStage(state, action.stage, action.questionId);
       if (typeof action.note !== 'string') throw new TypeError('note must be a string');
       const notes = copyRecord(state.notes);
       if (action.note.length === 0) delete notes[action.questionId];
@@ -245,29 +328,43 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     }
     case 'SET_HIGHLIGHTS': {
       assertActiveStage(state, action.stage);
-      safeQuestionId(action.questionId);
-      if (!Array.isArray(action.highlights)) throw new TypeError('highlights must be an array');
-      const highlights = action.highlights.map((range) => {
-        if (
-          !range ||
-          !Number.isInteger(range.start) ||
-          range.start < 0 ||
-          !Number.isInteger(range.end) ||
-          range.end < range.start ||
-          typeof range.text !== 'string'
-        ) {
-          throw new TypeError('highlight ranges must have nonnegative integer offsets and text');
-        }
-        return { start: range.start, end: range.end, text: range.text };
-      });
+      assertQuestionMatchesStage(state, action.stage, action.questionId);
+      if (!isValidHighlightRanges(action.highlights)) {
+        throw new TypeError('highlights must contain dense, exact, nonempty, consistent ranges');
+      }
+      const highlights = action.highlights.map((range) => ({
+        start: range.start,
+        end: range.end,
+        text: range.text,
+      }));
       const byQuestion = copyRecord(state.highlights);
       if (highlights.length === 0) delete byQuestion[action.questionId];
       else byQuestion[action.questionId] = highlights;
       return { ...state, highlights: byQuestion };
     }
+    case 'ADD_QUESTION_TIME': {
+      assertActiveStage(state, action.stage);
+      assertQuestionMatchesStage(state, action.stage, action.questionId);
+      if (!Number.isFinite(action.elapsedSeconds) || action.elapsedSeconds < 0) {
+        throw new RangeError('elapsedSeconds must be finite and nonnegative');
+      }
+      const previous = Object.hasOwn(state.secondsByQuestion, action.questionId)
+        ? state.secondsByQuestion[action.questionId]
+        : 0;
+      if (!Number.isFinite(previous) || previous < 0) {
+        throw new RangeError('Existing per-question elapsed time must be finite and nonnegative');
+      }
+      const accumulated = previous + action.elapsedSeconds;
+      if (!Number.isFinite(accumulated)) {
+        throw new RangeError('Accumulated per-question elapsed time overflowed');
+      }
+      const secondsByQuestion = copyRecord(state.secondsByQuestion);
+      secondsByQuestion[action.questionId] = accumulated;
+      return { ...state, secondsByQuestion };
+    }
     case 'TOGGLE_FLAG': {
       assertActiveStage(state, action.stage);
-      safeQuestionId(action.questionId);
+      assertQuestionMatchesStage(state, action.stage, action.questionId);
       const isFlagged = state.flaggedQuestionIds.includes(action.questionId);
       return {
         ...state,
@@ -312,10 +409,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return advance(state, state.deadlineMs, isModuleStage(state.stage) ? state.stage : undefined);
     }
     case 'CONTINUE_BREAK': {
-      assertActionTime(state, action.nowMs);
-      if (state.stage !== 'break' || action.stage !== 'break') {
+      assertTimestamp(action.nowMs, 'nowMs');
+      if (state.stage !== 'break') {
+        const breakWasCompleted =
+          STAGES.indexOf(state.stage) > STAGES.indexOf('break') &&
+          state.submittedStages.includes('rw-m1') &&
+          state.submittedStages.includes('rw-m2');
+        if (breakWasCompleted) return state;
         throw new Error(`Break continuation must target the active stage ${state.stage}`);
       }
+      assertActionTime(state, action.nowMs);
       if (state.mode === 'timed') {
         if (state.deadlineMs === null || action.nowMs < state.deadlineMs) {
           throw new Error('The timed break cannot continue before its deadline');

@@ -97,7 +97,7 @@ function persistedState(): PersistedState {
       answers: { 'sat11-rw-m1-01': 'B' },
       notes: { 'sat11-rw-m1-01': 'Recheck the evidence.' },
       highlights: {
-        'sat11-rw-m1-01': [{ start: 4, end: 12, text: 'the evidence' }],
+        'sat11-rw-m1-01': [{ start: 4, end: 16, text: 'the evidence' }],
       },
       flaggedQuestionIds: ['sat11-rw-m1-01'],
     },
@@ -148,7 +148,7 @@ describe('attemptStore', () => {
     expect(Object.hasOwn(activeSession.answers, 'sat11-rw-m1-02')).toBe(false);
     expect(activeSession.notes).toEqual({ 'sat11-rw-m1-01': 'Recheck the evidence.' });
     expect(activeSession.highlights).toEqual({
-      'sat11-rw-m1-01': [{ start: 4, end: 12, text: 'the evidence' }],
+      'sat11-rw-m1-01': [{ start: 4, end: 16, text: 'the evidence' }],
     });
     expect(activeSession.flaggedQuestionIds).toEqual(['sat11-rw-m1-01']);
     expect(loaded.completedAttempts).toEqual([completedAttempt()]);
@@ -157,6 +157,46 @@ describe('attemptStore', () => {
     expect(Math.ceil((activeSession.deadlineMs - 601_000) / 1_000)).toBe(1_320);
     expect(storage.touchedKeys).toEqual([STORAGE_KEY]);
     expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+  });
+
+  it('round-trips canonical per-question elapsed seconds without resetting them on reload', () => {
+    const state = persistedState();
+    const activeSession = state.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+    const timedState: PersistedState = {
+      ...state,
+      activeSession: {
+        ...activeSession,
+        secondsByQuestion: { 'sat11-rw-m1-01': 63.25 },
+      },
+    };
+    const storage = new MemoryStorage();
+    storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+    savePersistedState(storage, timedState);
+
+    const loaded = loadPersistedState(storage);
+
+    expect(loaded.activeSession?.secondsByQuestion).toEqual({ 'sat11-rw-m1-01': 63.25 });
+    expect(loaded.activeSession?.deadlineMs).toBe(1_921_000);
+    expect(storage.touchedKeys).toEqual([STORAGE_KEY, STORAGE_KEY]);
+    expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+  });
+
+  it('rejects session question maps whose canonical IDs do not belong to the saved exam', () => {
+    const state = persistedState();
+    const activeSession = state.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+
+    for (const questionId of ['sat12-rw-m1-01', 'sat11-rw-m2-01', 'sat11-rw-m1-28', 'SAT11-rw-m1-01']) {
+      const invalidState = {
+        ...state,
+        activeSession: {
+          ...activeSession,
+          answers: { [questionId]: 'A' },
+        },
+      };
+      expectSafeFallback(storageWithPayload(JSON.stringify(invalidState)));
+    }
   });
 
   it('falls back for corrupt JSON and non-object top-level values without touching the current app key', () => {
@@ -275,6 +315,143 @@ describe('attemptStore', () => {
     };
 
     expectSafeFallback(storageWithPayload(JSON.stringify(oversizedState)));
+  });
+
+  it('rejects impossible completed results on load and preserves previous bytes on save', () => {
+    const state = persistedState();
+    const priorBytes = JSON.stringify(state);
+    const impossibleState = {
+      ...state,
+      completedAttempts: [
+        {
+          ...completedAttempt(),
+          result: {
+            answers: {},
+            raw: { readingWriting: 54, math: 44, total: 98 },
+            omitted: 98,
+            domainAccuracy: {},
+            skillAccuracy: {},
+            pacing: { secondsByQuestion: {}, totalSeconds: 300, averageSeconds: 0 },
+          },
+        },
+      ],
+    };
+    const storage = new MemoryStorage();
+    storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+    storage.seed(STORAGE_KEY, priorBytes);
+
+    expectSafeFallback(storageWithPayload(JSON.stringify(impossibleState)));
+    expect(() => savePersistedState(storage, impossibleState as unknown as PersistedState)).not.toThrow();
+    expect(storage.peek(STORAGE_KEY)).toBe(priorBytes);
+    expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+  });
+
+  it('checks completed-result relations while retaining valid small-exam summaries', () => {
+    const state = persistedState();
+    const omittedOneQuestionResult = {
+      answers: {},
+      raw: { readingWriting: 0, math: 0, total: 0 },
+      omitted: 1,
+      domainAccuracy: { 'craft-and-structure': { correct: 0, total: 1, percentage: 0 } },
+      skillAccuracy: { inference: { correct: 0, total: 1, percentage: 0 } },
+      pacing: { secondsByQuestion: {}, totalSeconds: 0, averageSeconds: 0 },
+    };
+    const smallValidState = {
+      ...state,
+      completedAttempts: [{ ...completedAttempt(), result: omittedOneQuestionResult }],
+    };
+    expect(loadPersistedState(storageWithPayload(JSON.stringify(smallValidState)))).toEqual(smallValidState);
+
+    const impossibleResults = [
+      {
+        ...omittedOneQuestionResult,
+        raw: { readingWriting: 0, math: 0, total: 1 },
+      },
+      {
+        ...omittedOneQuestionResult,
+        skillAccuracy: {},
+      },
+      {
+        ...omittedOneQuestionResult,
+        domainAccuracy: { 'craft-and-structure': { correct: 1, total: 1, percentage: 100 } },
+      },
+      {
+        ...omittedOneQuestionResult,
+        omitted: 0,
+      },
+      {
+        ...omittedOneQuestionResult,
+        raw: { readingWriting: 1, math: 0, total: 1 },
+        domainAccuracy: { 'craft-and-structure': { correct: 1, total: 1, percentage: 100 } },
+        skillAccuracy: { inference: { correct: 1, total: 1, percentage: 100 } },
+      },
+      {
+        ...omittedOneQuestionResult,
+        pacing: { secondsByQuestion: {}, totalSeconds: 30, averageSeconds: 0 },
+      },
+    ];
+
+    for (const result of impossibleResults) {
+      const invalidState = {
+        ...state,
+        completedAttempts: [{ ...completedAttempt(), result }],
+      };
+      const previousBytes = JSON.stringify(smallValidState);
+      const storage = new MemoryStorage();
+      storage.seed(STORAGE_KEY, previousBytes);
+      storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+
+      expectSafeFallback(storageWithPayload(JSON.stringify(invalidState)));
+      expect(() => savePersistedState(storage, invalidState as unknown as PersistedState)).not.toThrow();
+      expect(storage.peek(STORAGE_KEY)).toBe(previousBytes);
+      expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
+    }
+  });
+
+  it('rejects invalid highlight ranges on load and save without replacing valid bytes', () => {
+    const state = persistedState();
+    const activeSession = state.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+    const invalidRanges = [
+      new Array(1),
+      [{ start: Number.MAX_SAFE_INTEGER + 1, end: Number.MAX_SAFE_INTEGER + 2, text: 'x' }],
+      [{ start: 0, end: 0, text: 'x' }],
+      [{ start: 0, end: 4, text: 'x' }],
+      [{ start: 0, end: 1, text: ' ' }],
+      [{ start: 0, end: 1, text: 'x', extra: true }],
+    ];
+    const priorBytes = JSON.stringify(state);
+    const storage = new MemoryStorage();
+    storage.seed(STORAGE_KEY, priorBytes);
+    storage.seed(CURRENT_APP_KEY, CURRENT_APP_SENTINEL);
+
+    for (const ranges of invalidRanges) {
+      const invalidState = {
+        ...state,
+        activeSession: {
+          ...activeSession,
+          highlights: { 'sat11-rw-m1-01': ranges },
+        },
+      };
+      expectSafeFallback(storageWithPayload(JSON.stringify(invalidState)));
+      expect(() => savePersistedState(storage, invalidState as unknown as PersistedState)).not.toThrow();
+      expect(storage.peek(STORAGE_KEY)).toBe(priorBytes);
+    }
+    const inheritedRange = Object.assign(Object.create({ inherited: true }), {
+      start: 0,
+      end: 1,
+      text: 'x',
+    });
+    const nonPlainState = {
+      ...state,
+      activeSession: {
+        ...activeSession,
+        highlights: { 'sat11-rw-m1-01': [inheritedRange] },
+      },
+    } as unknown as PersistedState;
+    expect(() => savePersistedState(storage, nonPlainState)).not.toThrow();
+    expect(storage.peek(STORAGE_KEY)).toBe(priorBytes);
+    expect(storage.peek(CURRENT_APP_KEY)).toBe(CURRENT_APP_SENTINEL);
   });
 
   it.each(['notes', 'highlights'] as const)(
