@@ -255,6 +255,51 @@ describe('adversarial SAT exam validation', () => {
     expectBlockingCode(validateExam({ ...exam, questions }), 'MATH_TEMPLATE_REUSE');
   });
 
+  it('blocks a number-swapped Math template across exams despite sentence punctuation', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Solve 2t + 3 = 11 for t.',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Solve 4t + 5 = 21 for t',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
+  });
+
+  it('blocks a reused Math template with typographic apostrophe and terminal punctuation differences', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: "Find the line's slope through (2, 3) and (5, 7).",
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Find the line’s slope through (4, 6) and (8, 9).',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
+  });
+
+  it('canonicalizes typographic double quotes in Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Evaluate “2t + 3” when t = 11.',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Evaluate "4t + 5" when t = 21',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
+  });
+
+  it('preserves prime marks in Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Find f′(2t) when t = 11.',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Find f(4t) when t = 21.',
+    });
+
+    expect(validateExamSet([first, second]).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
   it('requires every Reading and Writing module to cover all four domains', () => {
     const exam = validExam();
     let movedFromModule1 = 0;

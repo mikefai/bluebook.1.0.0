@@ -124,9 +124,13 @@ function normalizedMathTemplate(stem: unknown): string | undefined {
   return withPlaceholders
     .normalize('NFKC')
     .replace(/\p{M}/gu, '')
+    .replace(/[\u2018\u2019\u201a\u201b]/gu, "'")
+    .replace(/[\u201c\u201d\u201e\u201f]/gu, '"')
     .toLocaleLowerCase('en-US')
     .trim()
     .replace(/\s+/gu, ' ')
+    // Terminal periods and question marks are prose punctuation; keep ! for factorials.
+    .replace(/[.?。]+(?=["']*$)/gu, '')
     .replace(/(?<=[\p{P}\p{S}])\s+|\s+(?=[\p{P}\p{S}])/gu, '');
 }
 
