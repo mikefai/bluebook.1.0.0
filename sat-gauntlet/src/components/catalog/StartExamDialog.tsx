@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type JSX } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type JSX } from 'react';
 import type { ExamId } from '../../domain/types';
 import type { SessionMode } from '../../session/sessionReducer';
 
@@ -14,10 +14,36 @@ export function StartExamDialog({ examId, onStart, onCancel }: StartExamDialogPr
   const descriptionId = `choose-exam-mode-description-${examId}`;
 
   useEffect(() => {
-    dialogRef.current
-      ?.querySelector<HTMLButtonElement>('button:not([disabled])')
-      ?.focus();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const focusFirstControl = (): void => {
+      const first = dialog.querySelector<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      (first ?? dialog).focus();
+    };
+
+    focusFirstControl();
+    const containFocus = (event: FocusEvent): void => {
+      const target = event.target;
+      if (target instanceof Node && dialog.contains(target)) return;
+      focusFirstControl();
+    };
+
+    document.addEventListener('focusin', containFocus);
+    return () => document.removeEventListener('focusin', containFocus);
   }, []);
+
+  const handleBackdropMouseDown = (event: MouseEvent<HTMLDivElement>): void => {
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    if (!dialogRef.current?.contains(document.activeElement)) {
+      dialogRef.current
+        ?.querySelector<HTMLElement>('button:not([disabled])')
+        ?.focus();
+    }
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === 'Escape') {
@@ -53,7 +79,7 @@ export function StartExamDialog({ examId, onStart, onCancel }: StartExamDialogPr
   };
 
   return (
-    <div className="dialog-backdrop">
+    <div className="dialog-backdrop" onMouseDown={handleBackdropMouseDown}>
       <div
         ref={dialogRef}
         className="mode-dialog"

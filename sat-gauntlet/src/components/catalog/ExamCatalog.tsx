@@ -31,19 +31,23 @@ export function ExamCatalog({
   onChoose,
 }: ExamCatalogProps): JSX.Element {
   const [dialogExamId, setDialogExamId] = useState<ExamId | null>(null);
-  const startButtonRef = useRef<HTMLButtonElement | null>(null);
+  const actionButtonRefs = useRef(new Map<ExamId, HTMLButtonElement>());
+  const focusReturnExamId = useRef<ExamId | null>(null);
   const shouldRestoreFocus = useRef(false);
   const bestAttempts = bestAttemptByExam(history);
 
   useEffect(() => {
     if (dialogExamId === null && shouldRestoreFocus.current) {
       shouldRestoreFocus.current = false;
-      startButtonRef.current?.focus();
+      const examId = focusReturnExamId.current;
+      if (examId !== null) actionButtonRefs.current.get(examId)?.focus();
+      focusReturnExamId.current = null;
     }
   }, [dialogExamId]);
 
   const openModeDialog = (examId: ExamId, button: HTMLButtonElement): void => {
-    startButtonRef.current = button;
+    actionButtonRefs.current.set(examId, button);
+    focusReturnExamId.current = examId;
     shouldRestoreFocus.current = true;
     setDialogExamId(examId);
   };
@@ -109,22 +113,32 @@ export function ExamCatalog({
               )}
 
               <div className="exam-card-actions">
-                <button
-                  className="button button-primary"
-                  type="button"
-                  aria-label={`Start exam ${summary.id}`}
-                  onClick={(event) => openModeDialog(summary.id, event.currentTarget)}
-                >
-                  Start exam {summary.id}
-                </button>
                 {isActive && (
                   <button
+                    ref={(button) => {
+                      if (button) actionButtonRefs.current.set(summary.id, button);
+                      else actionButtonRefs.current.delete(summary.id);
+                    }}
                     className="button button-secondary"
                     type="button"
                     aria-label={`Resume exam ${summary.id}`}
                     onClick={() => onChoose(summary.id, activeSession.mode)}
                   >
                     Resume exam {summary.id}
+                  </button>
+                )}
+                {!isActive && (
+                  <button
+                    ref={(button) => {
+                      if (button) actionButtonRefs.current.set(summary.id, button);
+                      else actionButtonRefs.current.delete(summary.id);
+                    }}
+                    className="button button-primary"
+                    type="button"
+                    aria-label={`Start exam ${summary.id}`}
+                    onClick={(event) => openModeDialog(summary.id, event.currentTarget)}
+                  >
+                    Start exam {summary.id}
                   </button>
                 )}
               </div>

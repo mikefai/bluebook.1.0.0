@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../app/AppShell';
@@ -7,7 +7,11 @@ import type { AttemptResult, Exam, ExamId, ExamRepository } from '../../domain/t
 import * as sessionApi from '../../session/sessionReducer';
 import { createSession, sessionReducer } from '../../session/sessionReducer';
 import type { CompletedAttempt } from '../../storage/attemptStore';
-import { loadPersistedState, savePersistedState } from '../../storage/attemptStore';
+import {
+  GAUNTLET_STORAGE_KEY,
+  loadPersistedState,
+  savePersistedState,
+} from '../../storage/attemptStore';
 import { validExam } from '../../test/fixtures';
 import { ExamCatalog } from './ExamCatalog';
 
@@ -154,6 +158,145 @@ describe('ExamCatalog', () => {
     expect(repository.get).toHaveBeenCalledExactlyOnceWith(12);
     expect(createSessionSpy).not.toHaveBeenCalled();
     expect(loadPersistedState(localStorage).activeSession).toEqual(activeSession);
+  });
+
+  it('shows Resume instead of Start for an active Practice exam, so Timed cannot silently resume it', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    const activeSession = createSession(11, 'practice', 400);
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession,
+      completedAttempts: [],
+    });
+    const createSessionSpy = vi.spyOn(sessionApi, 'createSession');
+    render(<AppShell repository={repository} />);
+    const exam11 = screen.getByRole('article', { name: /exam 11/i });
+
+    expect(within(exam11).getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+    expect(within(exam11).queryByRole('button', { name: /start exam 11/i })).not.toBeInTheDocument();
+
+    await user.click(within(exam11).getByRole('button', { name: /resume exam 11/i }));
+
+    expect(screen.queryByRole('dialog', { name: /choose exam mode/i })).not.toBeInTheDocument();
+    expect(createSessionSpy).not.toHaveBeenCalled();
+    expect(loadPersistedState(localStorage).activeSession).toEqual(activeSession);
+  });
+
+  it('does not overwrite a session started in another mounted shell when this shell is stale', async () => {
+    const user = userEvent.setup();
+    const repositoryA = fakeRepository();
+    const repositoryB = fakeRepository();
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    const createSessionSpy = vi.spyOn(sessionApi, 'createSession');
+    const { container } = render(
+      <>
+        <AppShell repository={repositoryA} />
+        <AppShell repository={repositoryB} />
+      </>,
+    );
+    const shells = container.querySelectorAll<HTMLElement>('.app-shell');
+    expect(shells).toHaveLength(2);
+    const shellA = shells[0]!;
+    const shellB = shells[1]!;
+
+    await user.click(within(shellA).getByRole('button', { name: /start exam 11/i }));
+    await user.click(within(shellA).getByRole('button', { name: /practice mode/i }));
+    expect(loadPersistedState(localStorage).activeSession?.examId).toBe(11);
+
+    await user.click(within(shellB).getByRole('button', { name: /start exam 12/i }));
+    await user.click(within(shellB).getByRole('button', { name: /practice mode/i }));
+
+    expect(repositoryB.get).not.toHaveBeenCalledWith(12);
+    expect(createSessionSpy).toHaveBeenCalledExactlyOnceWith(11, 'practice', NOW_MS);
+    expect(loadPersistedState(localStorage).activeSession?.examId).toBe(11);
+  });
+
+  it('refreshes a second shell when another tab changes the isolated state key', async () => {
+    const user = userEvent.setup();
+    const repositoryA = fakeRepository();
+    const repositoryB = fakeRepository();
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    const { container } = render(
+      <>
+        <AppShell repository={repositoryA} />
+        <AppShell repository={repositoryB} />
+      </>,
+    );
+    const shells = container.querySelectorAll<HTMLElement>('.app-shell');
+    const shellA = shells[0]!;
+    const shellB = shells[1]!;
+
+    await user.click(within(shellA).getByRole('button', { name: /start exam 11/i }));
+    await user.click(within(shellA).getByRole('button', { name: /practice mode/i }));
+    const savedValue = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    expect(savedValue).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: GAUNTLET_STORAGE_KEY,
+          newValue: savedValue,
+          storageArea: localStorage,
+        }),
+      );
+    });
+
+    expect(within(shellB).getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+    expect(within(shellB).queryByRole('button', { name: /resume exam 12/i })).not.toBeInTheDocument();
+  });
+
+  it('does not write persisted state merely by opening the catalog', () => {
+    const repository = fakeRepository();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    render(<AppShell repository={repository} />);
+
+    expect(screen.getAllByRole('article')).toHaveLength(5);
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('does not erase persisted state with a blank write when storage reads fail', () => {
+    const repository = fakeRepository();
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage is unavailable', 'SecurityError');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    render(<AppShell repository={repository} />);
+
+    expect(screen.getAllByRole('article')).toHaveLength(5);
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('renders and starts in memory when the localStorage getter throws', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    const previousDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Storage is unavailable', 'SecurityError');
+      },
+    });
+
+    try {
+      vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+      render(<AppShell repository={repository} />);
+      expect(screen.getAllByRole('article')).toHaveLength(5);
+
+      await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+      await user.click(screen.getByRole('button', { name: /practice mode/i }));
+
+      expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+      expect(repository.get).toHaveBeenCalledExactlyOnceWith(11);
+    } finally {
+      if (previousDescriptor) {
+        Object.defineProperty(window, 'localStorage', previousDescriptor);
+      } else {
+        Reflect.deleteProperty(window, 'localStorage');
+      }
+    }
   });
 
   it('uses a named modal dialog, traps keyboard focus, and restores focus to the invoking card on Escape', async () => {
