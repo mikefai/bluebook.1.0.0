@@ -288,6 +288,52 @@ describe('adversarial SAT exam validation', () => {
     expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
   });
 
+  it('preserves repeating-decimal ellipses in Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Write as a fraction: 0.333…',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Write as a fraction: 0.777.',
+    });
+
+    expect(validateExamSet([first, second]).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
+  it('preserves three-dot repeating-decimal notation in Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Write as a fraction: 0.333...',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Write as a fraction: 0.777.',
+    });
+
+    expect(validateExamSet([first, second]).blocking.some((entry) => entry.code === 'MATH_TEMPLATE_REUSE'))
+      .toBe(false);
+  });
+
+  it('canonicalizes optional whitespace before terminal question marks in Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'If 2t + 3 = 11, what is t?',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'If 4t + 5 = 21, what is t ?',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
+  });
+
+  it('canonicalizes optional whitespace before terminal periods in Math templates', () => {
+    const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
+      stem: 'Solve 2t + 3 = 11 for t.',
+    });
+    const second = replaceFirstQuestion(validExam(12), (question) => question.section === 'math', {
+      stem: 'Solve 4t + 5 = 21 for t .',
+    });
+
+    expectBlockingCode(validateExamSet([first, second]), 'MATH_TEMPLATE_REUSE');
+  });
+
   it('preserves prime marks in Math templates', () => {
     const first = replaceFirstQuestion(validExam(11), (question) => question.section === 'math', {
       stem: 'Find f′(2t) when t = 11.',

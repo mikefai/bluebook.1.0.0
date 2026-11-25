@@ -54,6 +54,7 @@ const RW_SUBJECTS: readonly ReadingWritingSubject[] = [
 ];
 const NUMERIC_RESPONSE = /^-?(?:\d+(?:\.\d+)?|\.\d+|\d+\/\d+)$/u;
 const MATH_NUMERIC_LITERAL = /(?<![\p{L}\p{N}])(?:\d+(?:\.\d+)?|\.\d+)(?=$|[^\p{L}\p{N}]|[\p{L}](?![\p{L}\p{N}]))/giu;
+const REPEATING_DECIMAL_MARKER = '\uE000';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -121,7 +122,13 @@ function normalizedMathTemplate(stem: unknown): string | undefined {
   });
   if (numericLiteralCount === 0) return undefined;
 
-  return withPlaceholders
+  // Protect an attached repeat mark before NFKC expands U+2026 into periods.
+  const withRepeatingDecimalMarkers = withPlaceholders.replace(
+    /(?<=satnumber)(?:…|\.{3})(?=$|[^\p{L}\p{N}])/gu,
+    REPEATING_DECIMAL_MARKER,
+  );
+
+  return withRepeatingDecimalMarkers
     .normalize('NFKC')
     .replace(/\p{M}/gu, '')
     .replace(/[\u2018\u2019\u201a\u201b]/gu, "'")
@@ -130,7 +137,9 @@ function normalizedMathTemplate(stem: unknown): string | undefined {
     .trim()
     .replace(/\s+/gu, ' ')
     // Terminal periods and question marks are prose punctuation; keep ! for factorials.
-    .replace(/[.?。]+(?=["']*$)/gu, '')
+    .replace(/\s*[.?。]+(?=["']*$)/gu, '')
+    .trim()
+    .replace(/\s+/gu, ' ')
     .replace(/(?<=[\p{P}\p{S}])\s+|\s+(?=[\p{P}\p{S}])/gu, '');
 }
 
