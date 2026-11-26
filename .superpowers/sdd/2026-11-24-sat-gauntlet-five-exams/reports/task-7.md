@@ -46,3 +46,19 @@ No unresolved Task 7 concerns. Browser E2E and visual checks were not run as the
 - GREEN: `git diff --check` — passed.
 
 The deferred minor SPR `inputMode` finding remains out of scope for this round as requested.
+
+## Fix round 2: serialized cross-tab writes and pacing checkpoints
+
+- Added a shared named Web Lock around each complete storage read/compare/write operation. Browsers without Web Locks use an ordered same-document promise queue. Runner updates are queued in revision order; the critical section rechecks the exact durable raw snapshot and later queued stale revisions stop after a conflict.
+- Preserved the last known durable raw snapshot when storage acquisition or `getItem` transiently fails. A resumed runner can keep local edits in memory and save them after reads recover if the durable bytes still match that base.
+- Changed the expired Math M2 return path to finalize directly through the atomic completion write, avoiding a separate terminal-session write. Pagehide, hidden-page, and unmount checkpoints dispatch `ADD_QUESTION_TIME`, persist the resulting session, and advance the timing baseline.
+- The unanswered confirmation now renders only for the stage that opened it, so timed expiry removes the modal before the next question or break receives focus.
+- RED on pre-fix `ed3c0d4`: `npm run test:run -- src/components/runner/ExamRunner.test.tsx -t "serializes two AppShell starts|keeps the last durable base|checkpoints nine seconds|finalizes Math M2 atomically|closes an unanswered confirmation"` — 5 failed, 26 skipped. Failures showed the stale second runner activated and wrote during the compare/set gap, lost answer/flag edits after a transient read failure, omitted the pagehide checkpoint, left focus on the expired module submit control, and wrote terminal session plus history separately.
+- GREEN: `npm run test:run -- src/components/runner src/session src/storage src/components/catalog src/App.test.tsx` — 8 files, 101 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 33 modules.
+- GREEN: `npm run test:run` — 13 files, 178 tests passed.
+- GREEN: `npm run guard:current` — all 19 protected files unchanged.
+- GREEN: `git diff --check` — passed.
+
+The deferred minor SPR `inputMode` finding remains out of scope for this round as requested.

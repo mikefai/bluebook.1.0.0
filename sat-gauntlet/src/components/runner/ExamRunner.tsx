@@ -17,9 +17,9 @@ import { AccessibleModal, ReviewDrawer } from './ReviewDrawer';
 export interface ExamRunnerProps {
   readonly exam: Exam;
   readonly initialSession: SessionState;
-  readonly onPersist: (session: SessionState) => void;
-  readonly onComplete: (result: AttemptResult, completedSession: SessionState) => void;
-  readonly onReturnToCatalog: () => void;
+  readonly onPersist: (session: SessionState) => void | Promise<void>;
+  readonly onComplete: (result: AttemptResult, completedSession: SessionState) => void | Promise<void>;
+  readonly onReturnToCatalog: (session: SessionState) => void | Promise<void>;
   readonly now: () => number;
 }
 
@@ -75,6 +75,12 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   const previousStageRef = useRef(initialSession.stage);
   const completionSentRef = useRef(false);
   const activeTimingRef = useRef<{ stage: SessionStage; questionId: string | null; startedAtMs: number } | null>(null);
+  const currentSessionRef = useRef(session);
+  const onPersistRef = useRef(onPersist);
+  const nowRef = useRef(now);
+  currentSessionRef.current = session;
+  onPersistRef.current = onPersist;
+  nowRef.current = now;
 
   const moduleQuestions = useMemo(() => questionsForStage(exam, session.stage), [exam, session.stage]);
   const question = moduleQuestions[session.currentQuestionIndex];
@@ -91,28 +97,38 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
     };
   }
 
-  const accrueQuestionTime = (throughMs: number, sourceSession: SessionState = session): void => {
+  const checkpointQuestionTime = (
+    throughMs: number,
+    sourceSession: SessionState = session,
+  ): { readonly action: SessionAction; readonly session: SessionState } | null => {
     const timing = activeTimingRef.current;
     if (
       !timing ||
       !isModuleStage(sourceSession.stage) ||
       timing.stage !== sourceSession.stage ||
       timing.questionId === null
-    ) return;
+    ) return null;
     const endMs = Math.max(timing.startedAtMs, Math.min(throughMs,
       sourceSession.mode === 'timed' && sourceSession.deadlineMs !== null
         ? sourceSession.deadlineMs
         : throughMs));
     const elapsedSeconds = (endMs - timing.startedAtMs) / 1_000;
-    if (elapsedSeconds > 0) {
-      dispatch({
+    if (elapsedSeconds <= 0) return null;
+    const action: SessionAction = {
         type: 'ADD_QUESTION_TIME',
         stage: sourceSession.stage,
         questionId: timing.questionId,
         elapsedSeconds,
-      });
-    }
+      };
     timing.startedAtMs = endMs;
+    return { action, session: sessionReducer(sourceSession, action) };
+  };
+
+  const accrueQuestionTime = (throughMs: number, sourceSession: SessionState = session): SessionState => {
+    const checkpoint = checkpointQuestionTime(throughMs, sourceSession);
+    if (!checkpoint) return sourceSession;
+    dispatch(checkpoint.action);
+    return checkpoint.session;
   };
 
   const expireAtUserBoundary = (): number | null => {
@@ -134,9 +150,29 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   useEffect(() => {
+    const checkpoint = (): void => {
+      const sourceSession = currentSessionRef.current;
+      const saved = checkpointQuestionTime(nowRef.current(), sourceSession);
+      if (!saved) return;
+      dispatch(saved.action);
+      void onPersistRef.current(saved.session);
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'hidden') checkpoint();
+    };
+    window.addEventListener('pagehide', checkpoint);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', checkpoint);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      checkpoint();
+    };
+  }, []);
+
+  useEffect(() => {
     if (session === lastPersistedSessionRef.current) return;
     lastPersistedSessionRef.current = session;
-    if (session.stage !== 'complete') onPersist(session);
+    if (session.stage !== 'complete') void onPersist(session);
   }, [onPersist, session]);
 
   useEffect(() => {
@@ -280,31 +316,20 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   const returnToCatalog = (): void => {
     const currentTime = now();
     setNowMs(currentTime);
-    let nextSession = session;
-    const timing = activeTimingRef.current;
-    if (timing && isModuleStage(session.stage) && timing.questionId !== null) {
-      const endMs = session.mode === 'timed' && session.deadlineMs !== null
-        ? Math.min(currentTime, session.deadlineMs)
-        : currentTime;
-      const elapsedSeconds = Math.max(0, (endMs - timing.startedAtMs) / 1_000);
-      if (elapsedSeconds > 0) {
-        nextSession = sessionReducer(nextSession, {
-          type: 'ADD_QUESTION_TIME',
-          stage: session.stage,
-          questionId: timing.questionId,
-          elapsedSeconds,
-        });
-      }
-      if (session.mode === 'timed' && session.deadlineMs !== null && currentTime >= session.deadlineMs) {
-        nextSession = sessionReducer(nextSession, {
-          type: 'EXPIRE_STAGE',
-          stage: session.stage,
-          nowMs: currentTime,
-        });
-      }
+    const checkpoint = checkpointQuestionTime(currentTime, session);
+    let nextSession = checkpoint?.session ?? session;
+    if (session.mode === 'timed' && session.deadlineMs !== null && currentTime >= session.deadlineMs) {
+      nextSession = sessionReducer(nextSession, {
+        type: 'EXPIRE_STAGE',
+        stage: session.stage,
+        nowMs: currentTime,
+      });
     }
-    if (nextSession !== session) onPersist(nextSession);
-    onReturnToCatalog();
+    if (nextSession.stage === 'complete') {
+      void onComplete(scoreAttempt(exam, nextSession.answers, nextSession.secondsByQuestion), nextSession);
+      return;
+    }
+    void onReturnToCatalog(nextSession);
   };
 
   if (session.stage === 'complete') {
@@ -422,7 +447,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
         />
       )}
 
-      {confirmSubmitOpen && (
+      {confirmSubmitOpen && confirmStage === session.stage && (
         <AccessibleModal
           title="Unanswered questions"
           role="alertdialog"

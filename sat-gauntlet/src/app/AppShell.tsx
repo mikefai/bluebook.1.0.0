@@ -11,6 +11,7 @@ import {
   type CompletedAttempt,
   type PersistedState,
 } from '../storage/attemptStore';
+import { withGauntletWriteLock } from '../storage/writeCoordinator';
 
 interface AppShellProps {
   /** Injected so the catalog stays independent from exam-question imports. */
@@ -46,9 +47,12 @@ function getNowMs(): number {
   return Date.now();
 }
 
-function readPersistedState(fallback: PersistedState): PersistedStateRead {
+function readPersistedState(
+  fallback: PersistedState,
+  lastKnownRaw: string | null = null,
+): PersistedStateRead {
   const storage = getBrowserStorage();
-  if (!storage) return { state: fallback, storage: null, canWrite: false, raw: null };
+  if (!storage) return { state: fallback, storage: null, canWrite: false, raw: lastKnownRaw };
 
   try {
     const raw = storage.getItem(GAUNTLET_STORAGE_KEY);
@@ -57,7 +61,7 @@ function readPersistedState(fallback: PersistedState): PersistedStateRead {
     } as Storage;
     return { state: loadPersistedState(snapshot), storage, canWrite: true, raw };
   } catch {
-    return { state: fallback, storage: null, canWrite: false, raw: null };
+    return { state: fallback, storage: null, canWrite: false, raw: lastKnownRaw };
   }
 }
 
@@ -81,6 +85,9 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const durableRawRef = useRef<string | null>(initialReadRef.current?.raw ?? null);
   const unsavedStateRef = useRef<UnsavedSnapshot | null>(null);
   const runnerIdentityRef = useRef<{ attemptId: string; revision: number } | null>(null);
+  const runnerQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const queuedRevisionRef = useRef<{ attemptId: string; revision: number } | null>(null);
+  const finalizationQueuedRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const summaries = useMemo(() => repository.list(), [repository]);
@@ -99,7 +106,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const reconcile = useCallback((latest: PersistedStateRead): PersistedState => {
     const unsaved = unsavedStateRef.current;
     if (unsaved === null) {
-      durableRawRef.current = latest.raw;
+      if (latest.canWrite) durableRawRef.current = latest.raw;
       return latest.state;
     }
     if (!latest.canWrite || latest.raw === unsaved.baseRaw) return unsaved.state;
@@ -110,25 +117,33 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const compareAndSave = useCallback((
     next: PersistedState,
     expectedRaw: string | null,
-  ): 'saved' | 'failed' | 'conflict' => {
-    const latest = readPersistedState(persistedRef.current);
-    if (!latest.canWrite || !latest.storage) return 'failed';
-    if (latest.raw !== expectedRaw) {
-      adoptRead(latest);
-      return 'conflict';
-    }
-    if (!savePersistedState(latest.storage, next)) return 'failed';
-    durableRawRef.current = serialized(next);
-    unsavedStateRef.current = null;
-    return 'saved';
+  ): Promise<'saved' | 'failed' | 'conflict'> => {
+    return withGauntletWriteLock(() => {
+      const latest = readPersistedState(persistedRef.current, durableRawRef.current);
+      if (!latest.canWrite || !latest.storage) return 'failed';
+      if (latest.raw !== expectedRaw) {
+        adoptRead(latest);
+        return 'conflict';
+      }
+      if (!savePersistedState(latest.storage, next)) return 'failed';
+      durableRawRef.current = serialized(next);
+      unsavedStateRef.current = null;
+      return 'saved';
+    });
   }, [adoptRead]);
+
+  const enqueueRunnerWork = useCallback((work: () => Promise<void>): Promise<void> => {
+    const pending = runnerQueueRef.current.then(work, work);
+    runnerQueueRef.current = pending.then(() => undefined, () => undefined);
+    return pending;
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const handleStorage = (event: StorageEvent): void => {
       if (event.key !== GAUNTLET_STORAGE_KEY && event.key !== null) return;
-      const latest = readPersistedState(persistedRef.current);
+      const latest = readPersistedState(persistedRef.current, durableRawRef.current);
       if (!latest.canWrite || latest.raw === durableRawRef.current) return;
       adoptRead(latest);
     };
@@ -142,7 +157,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     mode: SessionMode,
     intent: ExamSelectionIntent,
   ): void => {
-    const latest = readPersistedState(persistedRef.current);
+    const latest = readPersistedState(persistedRef.current, durableRawRef.current);
     const currentState = reconcile(latest);
     persistedRef.current = currentState;
     setPersisted(currentState);
@@ -165,6 +180,8 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       }
 
       runnerIdentityRef.current = { attemptId: savedSession.attemptId, revision: savedSession.revision };
+      queuedRevisionRef.current = { attemptId: savedSession.attemptId, revision: savedSession.revision };
+      finalizationQueuedRef.current = null;
       setActiveExam(exam);
       setNotice(null);
       return;
@@ -189,113 +206,139 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     const activeSession = createSession(examId, mode, Date.now());
     const nextState = { ...currentState, activeSession };
     const expectedRaw = latest.raw;
-    const saveResult = compareAndSave(nextState, expectedRaw);
-    if (saveResult === 'conflict') {
-      setNotice('The saved attempt changed in another tab. Review the current session before starting.');
-      return;
-    }
-    if (saveResult === 'failed') unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
-    persistedRef.current = nextState;
-    setPersisted(nextState);
-    runnerIdentityRef.current = { attemptId: activeSession.attemptId, revision: activeSession.revision };
-    setActiveExam(exam);
-    setNotice(null);
+    void compareAndSave(nextState, expectedRaw).then((saveResult) => {
+      if (saveResult === 'conflict') {
+        setNotice('The saved attempt changed in another tab. Review the current session before starting.');
+        return;
+      }
+      if (saveResult === 'failed') unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
+      persistedRef.current = nextState;
+      setPersisted(nextState);
+      runnerIdentityRef.current = { attemptId: activeSession.attemptId, revision: activeSession.revision };
+      queuedRevisionRef.current = { attemptId: activeSession.attemptId, revision: activeSession.revision };
+      finalizationQueuedRef.current = null;
+      setActiveExam(exam);
+      setNotice(null);
+    });
   };
 
-  const persistRunnerSession = (session: SessionState): void => {
-    const identity = runnerIdentityRef.current;
+  const persistRunnerSession = (session: SessionState): Promise<void> => {
+    const queued = queuedRevisionRef.current;
     if (
       activeExam === null ||
       session.examId !== activeExam.id ||
-      identity === null ||
-      session.attemptId !== identity.attemptId ||
-      session.revision <= identity.revision
-    ) return;
+      runnerIdentityRef.current?.attemptId !== session.attemptId ||
+      (queued?.attemptId === session.attemptId && session.revision <= queued.revision)
+    ) return runnerQueueRef.current;
 
-    const latest = readPersistedState(persistedRef.current);
-    const pending = unsavedStateRef.current;
-    const expectedRaw = pending?.state.activeSession?.attemptId === session.attemptId
-      ? pending.baseRaw
-      : durableRawRef.current;
-    if (latest.canWrite && latest.raw !== expectedRaw) {
-      adoptRead(latest);
-      setNotice('This attempt changed in another tab. The newer saved session is open in the catalog.');
-      return;
-    }
+    queuedRevisionRef.current = { attemptId: session.attemptId, revision: session.revision };
+    return enqueueRunnerWork(() => withGauntletWriteLock(() => {
+      const identity = runnerIdentityRef.current;
+      if (
+        identity === null ||
+        identity.attemptId !== session.attemptId ||
+        session.revision <= identity.revision
+      ) return;
 
-    const baseState = pending && pending.baseRaw === expectedRaw ? pending.state : latest.state;
-    const nextState = { ...baseState, activeSession: session };
-    const saveResult = latest.canWrite && latest.storage && latest.raw === expectedRaw
-      ? (savePersistedState(latest.storage, nextState) ? 'saved' : 'failed')
-      : 'failed';
-    if (saveResult === 'saved') {
-      durableRawRef.current = serialized(nextState);
-      unsavedStateRef.current = null;
-    } else {
-      unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
-    }
-    runnerIdentityRef.current = { attemptId: session.attemptId, revision: session.revision };
-    persistedRef.current = nextState;
-    setPersisted(nextState);
+      const latest = readPersistedState(persistedRef.current, durableRawRef.current);
+      const pending = unsavedStateRef.current;
+      const pendingForAttempt = pending?.state.activeSession?.attemptId === session.attemptId;
+      const expectedRaw = pendingForAttempt ? pending!.baseRaw : durableRawRef.current;
+      if (latest.canWrite && latest.raw !== expectedRaw) {
+        adoptRead(latest);
+        setNotice('This attempt changed in another tab. The newer saved session is open in the catalog.');
+        return;
+      }
+
+      const baseState = pendingForAttempt && pending!.baseRaw === expectedRaw
+        ? pending!.state
+        : latest.state;
+      const nextState = { ...baseState, activeSession: session };
+      const saveResult = latest.canWrite && latest.storage && latest.raw === expectedRaw
+        ? (savePersistedState(latest.storage, nextState) ? 'saved' : 'failed')
+        : 'failed';
+      if (saveResult === 'saved') {
+        durableRawRef.current = serialized(nextState);
+        unsavedStateRef.current = null;
+      } else {
+        unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
+      }
+      runnerIdentityRef.current = { attemptId: session.attemptId, revision: session.revision };
+      persistedRef.current = nextState;
+      setPersisted(nextState);
+    }));
   };
 
-  const completeAttempt = (result: AttemptResult, completedSession: SessionState): void => {
+  const completeAttempt = (result: AttemptResult, completedSession: SessionState): Promise<void> => {
+    if (finalizationQueuedRef.current === completedSession.attemptId) return runnerQueueRef.current;
     const identity = runnerIdentityRef.current;
     if (
       identity === null ||
       completedSession.stage !== 'complete' ||
       completedSession.attemptId !== identity.attemptId ||
       completedSession.revision <= identity.revision
-    ) return;
+    ) return runnerQueueRef.current;
 
-    const latest = readPersistedState(persistedRef.current);
-    const pending = unsavedStateRef.current;
-    const expectedRaw = pending?.state.activeSession?.attemptId === completedSession.attemptId
-      ? pending.baseRaw
-      : durableRawRef.current;
-    if (latest.canWrite && latest.raw !== expectedRaw) {
-      adoptRead(latest);
-      setNotice('This attempt changed in another tab. The newer saved session is open in the catalog.');
-      return;
-    }
+    finalizationQueuedRef.current = completedSession.attemptId;
+    queuedRevisionRef.current = { attemptId: completedSession.attemptId, revision: completedSession.revision };
+    return enqueueRunnerWork(() => withGauntletWriteLock(() => {
+      const currentIdentity = runnerIdentityRef.current;
+      if (
+        currentIdentity === null ||
+        currentIdentity.attemptId !== completedSession.attemptId ||
+        completedSession.revision <= currentIdentity.revision
+      ) return;
 
-    const baseState = pending && pending.baseRaw === expectedRaw ? pending.state : latest.state;
-    const prior = baseState.completedAttempts.find(
-      (attempt) => attempt.attemptId === completedSession.attemptId,
-    );
-    const attempt: CompletedAttempt = prior ?? {
-      attemptId: completedSession.attemptId,
-      examId: completedSession.examId,
-      mode: completedSession.mode,
-      completedAtMs: Date.now(),
-      result,
-    };
-    const nextState: PersistedState = {
-      version: 1,
-      activeSession: null,
-      completedAttempts: prior
-        ? [...baseState.completedAttempts]
-        : [...baseState.completedAttempts, attempt],
-    };
-    const saveResult = latest.canWrite && latest.storage && latest.raw === expectedRaw
-      ? (savePersistedState(latest.storage, nextState) ? 'saved' : 'failed')
-      : 'failed';
-    if (saveResult === 'saved') {
-      durableRawRef.current = serialized(nextState);
-      unsavedStateRef.current = null;
-    } else {
-      unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
-    }
-    persistedRef.current = nextState;
-    setPersisted(nextState);
-    runnerIdentityRef.current = null;
-    setActiveExam(null);
-    setNotice(saveResult === 'saved'
-      ? `Exam ${completedSession.examId} completed. Your raw result is saved.`
-      : `Exam ${completedSession.examId} completed. The result is available in this session but could not be saved to storage.`);
+      const latest = readPersistedState(persistedRef.current, durableRawRef.current);
+      const pending = unsavedStateRef.current;
+      const pendingForAttempt = pending?.state.activeSession?.attemptId === completedSession.attemptId;
+      const expectedRaw = pendingForAttempt ? pending!.baseRaw : durableRawRef.current;
+      if (latest.canWrite && latest.raw !== expectedRaw) {
+        adoptRead(latest);
+        setNotice('This attempt changed in another tab. The newer saved session is open in the catalog.');
+        return;
+      }
+
+      const baseState = pendingForAttempt && pending!.baseRaw === expectedRaw
+        ? pending!.state
+        : latest.state;
+      const prior = baseState.completedAttempts.find(
+        (attempt) => attempt.attemptId === completedSession.attemptId,
+      );
+      const attempt: CompletedAttempt = prior ?? {
+        attemptId: completedSession.attemptId,
+        examId: completedSession.examId,
+        mode: completedSession.mode,
+        completedAtMs: Date.now(),
+        result,
+      };
+      const nextState: PersistedState = {
+        version: 1,
+        activeSession: null,
+        completedAttempts: prior
+          ? [...baseState.completedAttempts]
+          : [...baseState.completedAttempts, attempt],
+      };
+      const saveResult = latest.canWrite && latest.storage && latest.raw === expectedRaw
+        ? (savePersistedState(latest.storage, nextState) ? 'saved' : 'failed')
+        : 'failed';
+      if (saveResult === 'saved') {
+        durableRawRef.current = serialized(nextState);
+        unsavedStateRef.current = null;
+      } else {
+        unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
+      }
+      persistedRef.current = nextState;
+      setPersisted(nextState);
+      runnerIdentityRef.current = null;
+      setActiveExam(null);
+      setNotice(saveResult === 'saved'
+        ? `Exam ${completedSession.examId} completed. Your raw result is saved.`
+        : `Exam ${completedSession.examId} completed. The result is available in this session but could not be saved to storage.`);
+    }));
   };
 
-  const recoverTerminalSnapshot = useCallback((session: SessionState): boolean => {
+  const recoverTerminalSnapshot = useCallback(async (session: SessionState): Promise<boolean> => {
     if (session.stage !== 'complete') return true;
     const existing = persistedRef.current.completedAttempts.some(
       (attempt) => attempt.attemptId === session.attemptId,
@@ -314,7 +357,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         }];
     const nextState: PersistedState = { version: 1, activeSession: null, completedAttempts: history };
     const expectedRaw = durableRawRef.current;
-    const saveResult = compareAndSave(nextState, expectedRaw);
+    const saveResult = await compareAndSave(nextState, expectedRaw);
     if (saveResult === 'conflict') return false;
     if (saveResult === 'failed') unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
     persistedRef.current = nextState;
@@ -329,12 +372,19 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   useEffect(() => {
     const session = persisted.activeSession;
     if (session?.stage !== 'complete' || recoveredAttemptRef.current === session.attemptId) return;
-    if (recoverTerminalSnapshot(session)) recoveredAttemptRef.current = session.attemptId;
+    void recoverTerminalSnapshot(session).then((recovered) => {
+      if (recovered) recoveredAttemptRef.current = session.attemptId;
+    });
   }, [persisted.activeSession, recoverTerminalSnapshot]);
 
-  const leaveRunner = (): void => {
-    runnerIdentityRef.current = null;
-    setActiveExam(null);
+  const leaveRunner = (session: SessionState): Promise<void> => {
+    const queued = persistRunnerSession(session);
+    return queued.finally(() => {
+      if (runnerIdentityRef.current?.attemptId === session.attemptId) {
+        runnerIdentityRef.current = null;
+        setActiveExam(null);
+      }
+    });
   };
 
   const activeSession = persisted.activeSession;

@@ -65,6 +65,19 @@ function repositoryFor(exam: Exam): {
   return { repository: { list, get }, get };
 }
 
+function repositoryForExams(...exams: readonly Exam[]): ExamRepository {
+  const byId = new Map(exams.map((exam) => [exam.id, exam]));
+  return {
+    list: () => exams.map((exam) => ({
+      id: exam.id,
+      title: exam.title,
+      label: 'Injected lock integration fixture',
+      questionCount: exam.questions.length,
+    })),
+    get: (id) => byId.get(id),
+  };
+}
+
 function practiceSessionAt(target: Exclude<SessionStage, 'complete'>): SessionState {
   let session = createSession(11, 'practice', NOW_MS);
   while (session.stage !== target) {
@@ -79,6 +92,26 @@ function practiceSessionAt(target: Exclude<SessionStage, 'complete'>): SessionSt
         type: 'SUBMIT_STAGE',
         stage: session.stage,
         nowMs: Math.max(NOW_MS, session.stageStartedAtMs),
+      });
+    }
+  }
+  return session;
+}
+
+function timedSessionAt(target: Exclude<SessionStage, 'complete'>, startedAtMs = NOW_MS): SessionState {
+  let session = createSession(11, 'timed', startedAtMs);
+  while (session.stage !== target) {
+    if (session.stage === 'break') {
+      session = sessionReducer(session, {
+        type: 'CONTINUE_BREAK',
+        stage: 'break',
+        nowMs: session.deadlineMs!,
+      });
+    } else if (session.stage !== 'complete') {
+      session = sessionReducer(session, {
+        type: 'SUBMIT_STAGE',
+        stage: session.stage,
+        nowMs: session.deadlineMs!,
       });
     }
   }
@@ -365,6 +398,7 @@ describe('ExamRunner', () => {
     });
 
     expect(screen.queryByRole('alertdialog', { name: /unanswered/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /question 1/i })).toHaveFocus();
     expect(onPersist.mock.calls.some(([state]) =>
       state.stage === 'rw-m2' && state.submittedStages.includes('rw-m1'),
     )).toBe(true);
@@ -718,17 +752,158 @@ describe('ExamRunner', () => {
   });
 
   it('persists fractional question time before returning to the catalog', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW_MS);
+    let currentTime = NOW_MS;
+    vi.spyOn(Date, 'now').mockImplementation(() => currentTime);
+    const user = userEvent.setup();
     const first = readingQuestion(1, 1);
     const { repository } = repositoryFor(examWith(first));
     render(<AppShell repository={repository} />);
-    fireEvent.click(screen.getByRole('button', { name: /start exam 11/i }));
-    fireEvent.click(screen.getByRole('button', { name: /practice/i }));
-    vi.setSystemTime(NOW_MS + 1_250);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    await screen.findByRole('region', { name: /exam runner/i });
+    currentTime = NOW_MS + 1_250;
 
-    fireEvent.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
 
-    expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(1.25);
+    await waitFor(() => expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(1.25));
+  });
+
+  it('keeps the last durable base through a temporary storage read failure, then saves answer and flag', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const { repository } = repositoryFor(examWith(first));
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+    const durableBase = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Temporary read failure', 'SecurityError');
+    });
+
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+    await user.click(screen.getByRole('radio', { name: /option b/i }));
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    });
+    getItem.mockRestore();
+    await user.click(screen.getByRole('button', { name: /mark for review/i }));
+
+    await waitFor(() => expect(loadPersistedState(localStorage).activeSession).toMatchObject({
+      answers: { [first.id]: 'B' },
+      flaggedQuestionIds: [first.id],
+    }));
+    expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).not.toBe(durableBase);
+  });
+
+  it('checkpoints nine seconds on pagehide and does not count them again after reload', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    let currentTime = NOW_MS;
+    const original = renderRunner(examWith(first, second), createSession(11, 'practice', NOW_MS), () => currentTime);
+
+    currentTime += 9_000;
+    fireEvent(window, new Event('pagehide'));
+    const checkpoint = original.onPersist.mock.calls
+      .map(([state]) => state)
+      .find((state) => state.secondsByQuestion[first.id] === 9);
+    expect(checkpoint).toBeDefined();
+    original.unmount();
+
+    if (!checkpoint) throw new Error('Expected pagehide to persist a pacing checkpoint');
+    const resumed = renderRunner(examWith(first, second), checkpoint, () => currentTime);
+    currentTime += 1_000;
+    await user.click(screen.getByRole('button', { name: /next question/i }));
+
+    expect(resumed.onPersist.mock.calls.some(([state]) => state.secondsByQuestion[first.id] === 10)).toBe(true);
+    expect(resumed.onPersist.mock.calls.every(([state]) => state.secondsByQuestion[first.id] !== 18)).toBe(true);
+  });
+
+  it('serializes two AppShell starts that interleave during the compare/write gap', async () => {
+    const user = userEvent.setup();
+    const exam11 = examWith(readingQuestion(1, 1));
+    const exam12 = validExam(12);
+    const repository = repositoryForExams(exam11, exam12);
+    const firstView = render(<AppShell repository={repository} />);
+    const secondView = render(<AppShell repository={repository} />);
+    await user.click(within(firstView.container).getByRole('button', { name: /start exam 11/i }));
+    await user.click(within(secondView.container).getByRole('button', { name: /start exam 12/i }));
+
+    const oldLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    let locked = false;
+    const queue: Array<() => void> = [];
+    const locks = {
+      request: vi.fn((_name: string, callback: () => unknown) => new Promise((resolve, reject) => {
+        const run = (): void => {
+          locked = true;
+          const release = (): void => {
+            const next = queue.shift();
+            if (next) next();
+            else locked = false;
+          };
+          try {
+            Promise.resolve(callback()).then(resolve, reject).then(release, release);
+          } catch (error) {
+            reject(error);
+            release();
+          }
+        };
+        if (locked) queue.push(run);
+        else run();
+      })),
+    };
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+
+    let readCount = 0;
+    let interleaved = false;
+    const originalGetItem = Storage.prototype.getItem;
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      const value = originalGetItem.call(this, key);
+      if (key === GAUNTLET_STORAGE_KEY && ++readCount === 2) {
+        interleaved = true;
+        fireEvent.click(within(secondView.container).getByRole('button', { name: /practice mode/i }));
+      }
+      return value;
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    try {
+      await user.click(within(firstView.container).getByRole('button', { name: /practice mode/i }));
+      await waitFor(() => expect(within(firstView.container).getByRole('region', { name: /exam runner/i })).toBeVisible());
+      await waitFor(() => expect(within(secondView.container).queryByRole('region', { name: /exam runner/i })).not.toBeInTheDocument());
+
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(loadPersistedState(localStorage).activeSession?.examId).toBe(11);
+      expect(within(firstView.container).getByRole('region', { name: /exam runner/i })).toBeVisible();
+      expect(within(secondView.container).getByRole('status')).toHaveTextContent(/changed in another tab/i);
+      expect(interleaved).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+      if (oldLocks) Object.defineProperty(navigator, 'locks', oldLocks);
+      else Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
+  it('finalizes Math M2 atomically when returning after its deadline', async () => {
+    const user = userEvent.setup();
+    const finalQuestion = mathQuestion(2, 22);
+    const exam = examWith(finalQuestion);
+    const { repository } = repositoryFor(exam);
+    const finalSession = timedSessionAt('math-m2');
+    savePersistedState(localStorage, { version: 1, activeSession: finalSession, completedAttempts: [] });
+    let currentTime = finalSession.deadlineMs! - 9_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => currentTime);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+    currentTime = finalSession.deadlineMs! + 1;
+
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+
+    await waitFor(() => expect(loadPersistedState(localStorage).activeSession).toBeNull());
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(loadPersistedState(localStorage).completedAttempts).toHaveLength(1);
+    expect(loadPersistedState(localStorage).completedAttempts[0]?.result.pacing.secondsByQuestion[finalQuestion.id]).toBe(9);
   });
 });
