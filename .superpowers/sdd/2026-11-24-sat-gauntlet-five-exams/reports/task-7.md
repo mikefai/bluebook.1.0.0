@@ -47,6 +47,21 @@ No unresolved Task 7 concerns. Browser E2E and visual checks were not run as the
 
 The deferred minor SPR `inputMode` finding remains out of scope for this round as requested.
 
+## Fix round 3: mount generations and synchronous exit recovery
+
+- Added a unique runner mount token and captured it in autosave, completion, and checkpoint callbacks. Conflict adoption, catalog exit, completion, and Resume invalidate queued work; stale callbacks held behind a Web Lock cannot become valid when the same attempt is resumed at a newer revision.
+- Added a strictly validated sessionStorage checkpoint with an isolated key. Pagehide, hidden-page, unmount, and catalog-return paths synchronously save the attempt identity, revision, exact durable base bytes, and full session snapshot. Mount reconciles it once inside the shared write lock only when the durable bytes and attempt identity still match. Successful save or external-state adoption clears it; denied and malformed storage is handled safely.
+- Catalog return now freezes the runner synchronously and disables/inerts answer, elimination, input, navigation, review, submit, break, and return controls while the runner remains visible through its queued save. A separate mount token keeps this disabled instance from remounting during the wait.
+- RED on pre-fix `c62a9fa`: `npm run test:run -- src/components/runner/ExamRunner.test.tsx -t "rejects queued autosaves|rejects queued completion|locks every runner control|recovers the synchronous page-exit checkpoint"` — 4 failed, 31 skipped. The checkpoint validator suite also failed as expected because `src/storage/runnerExitCheckpoint.ts` was absent: `npm run test:run -- src/storage/runnerExitCheckpoint.test.ts` — 1 failed suite, no tests collected.
+- GREEN: `npm run test:run -- src/components/runner src/session src/storage src/components/catalog src/App.test.tsx` — 9 files, 110 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 34 modules.
+- GREEN: `npm run test:run` — 14 files, 187 tests passed.
+- GREEN: `npm run guard:current` — all 19 protected files unchanged.
+- GREEN: `git diff --check` — passed.
+
+`ExamCatalog.test.tsx` now clears sessionStorage during teardown so the new tab-local checkpoint cannot leak across tests; its catalog, persistence, and cross-tab assertions remain intact. The deferred minor SPR `inputMode` finding remains out of scope for this round as requested.
+
 ## Fix round 2: serialized cross-tab writes and pacing checkpoints
 
 - Added a shared named Web Lock around each complete storage read/compare/write operation. Browsers without Web Locks use an ordered same-document promise queue. Runner updates are queued in revision order; the critical section rechecks the exact durable raw snapshot and later queued stale revisions stop after a conflict.

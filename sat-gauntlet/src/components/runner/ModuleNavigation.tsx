@@ -11,6 +11,7 @@ interface ModuleNavigationProps {
   readonly onReview: () => void;
   readonly onSubmit: () => void;
   readonly submitButtonRef: RefObject<HTMLButtonElement | null>;
+  readonly disabled?: boolean;
 }
 
 export function ModuleNavigation({
@@ -24,25 +25,27 @@ export function ModuleNavigation({
   onReview,
   onSubmit,
   submitButtonRef,
+  disabled = false,
 }: ModuleNavigationProps): JSX.Element {
   return (
     <nav className="module-navigation" aria-label="Question navigation">
       <div className="question-step-controls">
-        <button className="button button-secondary" type="button" disabled={currentIndex <= 0} onClick={onPrevious}>
+        <button className="button button-secondary" type="button" disabled={disabled || currentIndex <= 0} onClick={onPrevious}>
           Previous question
         </button>
-        <button className="button button-secondary" type="button" disabled={currentIndex >= questionCount - 1} onClick={onNext}>
+        <button className="button button-secondary" type="button" disabled={disabled || currentIndex >= questionCount - 1} onClick={onNext}>
           Next question
         </button>
       </div>
       <div className="module-actions">
-        <button className="button button-secondary" type="button" aria-pressed={isFlagged} onClick={onToggleFlag}>
+        <button className="button button-secondary" type="button" aria-pressed={isFlagged} disabled={disabled} onClick={onToggleFlag}>
           Mark for review
         </button>
         <button
           className="button button-secondary"
           type="button"
           aria-expanded={reviewOpen}
+          disabled={disabled}
           onClick={onReview}
         >
           Review module
@@ -51,6 +54,7 @@ export function ModuleNavigation({
           ref={submitButtonRef}
           className="button button-primary"
           type="button"
+          disabled={disabled}
           onClick={onSubmit}
         >
           Submit module

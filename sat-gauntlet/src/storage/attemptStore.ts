@@ -324,6 +324,11 @@ function isSessionState(value: unknown): value is SessionState {
   return session.currentQuestionIndex < questionCount;
 }
 
+/** Strictly validates the exact V1 session shape used in durable attempt snapshots. */
+export function isValidSessionSnapshot(value: unknown): value is SessionState {
+  return isSessionState(value);
+}
+
 function isAccuracySummary(value: unknown): value is AccuracySummary {
   if (!hasExactKeys(value, ['correct', 'total', 'percentage'])) return false;
   const summary = value;

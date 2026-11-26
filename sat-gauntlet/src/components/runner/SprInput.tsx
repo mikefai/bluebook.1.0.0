@@ -4,9 +4,10 @@ interface SprInputProps {
   readonly questionId: string;
   readonly value: string | undefined;
   readonly onChange: (value: string) => void;
+  readonly disabled?: boolean;
 }
 
-export function SprInput({ questionId, value, onChange }: SprInputProps): JSX.Element {
+export function SprInput({ questionId, value, onChange, disabled = false }: SprInputProps): JSX.Element {
   const inputId = `spr-response-${questionId}`;
 
   return (
@@ -17,6 +18,7 @@ export function SprInput({ questionId, value, onChange }: SprInputProps): JSX.El
         type="text"
         inputMode="decimal"
         autoComplete="off"
+        disabled={disabled}
         value={value ?? ''}
         onChange={(event) => onChange(event.currentTarget.value)}
       />

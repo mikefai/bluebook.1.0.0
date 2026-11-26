@@ -18,6 +18,7 @@ interface AccessibleModalProps {
   readonly onClose: () => void;
   readonly returnFocusRef?: RefObject<HTMLElement | null>;
   readonly children: ReactNode;
+  readonly disabled?: boolean;
 }
 
 export function AccessibleModal({
@@ -27,6 +28,7 @@ export function AccessibleModal({
   onClose,
   returnFocusRef,
   children,
+  disabled = false,
 }: AccessibleModalProps): JSX.Element {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -57,6 +59,11 @@ export function AccessibleModal({
   }, [returnFocusRef]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (disabled) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       onCloseRef.current();
@@ -93,6 +100,7 @@ export function AccessibleModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        aria-disabled={disabled}
         onKeyDown={handleKeyDown}
       >
         <h2 id={titleId}>{title}</h2>
@@ -110,6 +118,7 @@ interface ReviewDrawerProps {
   readonly onNavigate: (index: number) => void;
   readonly onSubmit: () => void;
   readonly returnFocusRef: RefObject<HTMLElement | null>;
+  readonly disabled?: boolean;
 }
 
 export function ReviewDrawer({
@@ -120,6 +129,7 @@ export function ReviewDrawer({
   onNavigate,
   onSubmit,
   returnFocusRef,
+  disabled = false,
 }: ReviewDrawerProps): JSX.Element {
   return (
     <AccessibleModal
@@ -127,6 +137,7 @@ export function ReviewDrawer({
       className="review-drawer"
       onClose={onClose}
       returnFocusRef={returnFocusRef}
+      disabled={disabled}
     >
       <p className="dialog-description">Choose a question to return to it, or submit this module.</p>
       <ol className="review-question-list">
@@ -144,6 +155,7 @@ export function ReviewDrawer({
                 type="button"
                 aria-label={`Question ${index + 1}, ${states}`}
                 aria-current={index === currentIndex ? 'step' : undefined}
+                disabled={disabled}
                 onClick={() => onNavigate(index)}
               >
                 <span>Question {index + 1}</span>
@@ -154,10 +166,11 @@ export function ReviewDrawer({
         })}
       </ol>
       <div className="review-drawer-actions">
-        <button className="button button-secondary" type="button" onClick={onClose}>Close review</button>
+        <button className="button button-secondary" type="button" disabled={disabled} onClick={onClose}>Close review</button>
         <button
           className="button button-primary"
           type="button"
+          disabled={disabled}
           onClick={onSubmit}
         >
           Submit module

@@ -18,6 +18,7 @@ export interface ExamRunnerProps {
   readonly exam: Exam;
   readonly initialSession: SessionState;
   readonly onPersist: (session: SessionState) => void | Promise<void>;
+  readonly onExitCheckpoint: (session: SessionState) => void;
   readonly onComplete: (result: AttemptResult, completedSession: SessionState) => void | Promise<void>;
   readonly onReturnToCatalog: (session: SessionState) => void | Promise<void>;
   readonly now: () => number;
@@ -57,10 +58,19 @@ function unansweredCount(questions: readonly Question[], answers: SessionState['
   }).length;
 }
 
-export function ExamRunner({ exam, initialSession, onPersist, onComplete, onReturnToCatalog, now }: ExamRunnerProps): JSX.Element {
+export function ExamRunner({
+  exam,
+  initialSession,
+  onPersist,
+  onExitCheckpoint,
+  onComplete,
+  onReturnToCatalog,
+  now,
+}: ExamRunnerProps): JSX.Element {
   const [session, dispatch] = useReducer(sessionReducer, initialSession);
   const [nowMs, setNowMs] = useState(() => now());
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
   const [reviewStage, setReviewStage] = useState<ModuleStage | null>(null);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [confirmStage, setConfirmStage] = useState<ModuleStage | null>(null);
@@ -76,10 +86,16 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   const completionSentRef = useRef(false);
   const activeTimingRef = useRef<{ stage: SessionStage; questionId: string | null; startedAtMs: number } | null>(null);
   const currentSessionRef = useRef(session);
+  const checkpointSessionRef = useRef(session);
   const onPersistRef = useRef(onPersist);
+  const onExitCheckpointRef = useRef(onExitCheckpoint);
   const nowRef = useRef(now);
-  currentSessionRef.current = session;
+  if (session.revision >= checkpointSessionRef.current.revision) {
+    checkpointSessionRef.current = session;
+  }
+  currentSessionRef.current = checkpointSessionRef.current;
   onPersistRef.current = onPersist;
+  onExitCheckpointRef.current = onExitCheckpoint;
   nowRef.current = now;
 
   const moduleQuestions = useMemo(() => questionsForStage(exam, session.stage), [exam, session.stage]);
@@ -153,9 +169,11 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
     const checkpoint = (): void => {
       const sourceSession = currentSessionRef.current;
       const saved = checkpointQuestionTime(nowRef.current(), sourceSession);
-      if (!saved) return;
-      dispatch(saved.action);
-      void onPersistRef.current(saved.session);
+      const checkpointSession = saved?.session ?? sourceSession;
+      if (saved) dispatch(saved.action);
+      checkpointSessionRef.current = checkpointSession;
+      onExitCheckpointRef.current(checkpointSession);
+      if (saved) void onPersistRef.current(checkpointSession);
     };
     const onVisibilityChange = (): void => {
       if (document.visibilityState === 'hidden') checkpoint();
@@ -214,7 +232,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   }, [exam, onComplete, session]);
 
   useEffect(() => {
-    if (session.mode !== 'timed' || session.deadlineMs === null || session.stage === 'complete') return;
+    if (isExiting || session.mode !== 'timed' || session.deadlineMs === null || session.stage === 'complete') return;
     const timerStage = session.stage;
     const updateClock = (): void => {
       const currentTime = now();
@@ -228,9 +246,10 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
     updateClock();
     const interval = window.setInterval(updateClock, 1_000);
     return () => window.clearInterval(interval);
-  }, [now, session.deadlineMs, session.mode, session.stage]);
+  }, [isExiting, now, session.deadlineMs, session.mode, session.stage]);
 
   const navigate = (index: number): void => {
+    if (isExiting) return;
     const actionTime = expireAtUserBoundary();
     if (actionTime === null || !isModuleStage(session.stage)) return;
     accrueQuestionTime(actionTime);
@@ -238,6 +257,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   const setAnswer = (nextAnswer: string): void => {
+    if (isExiting) return;
     if (expireAtUserBoundary() === null || !question || !isModuleStage(session.stage)) return;
     dispatch({
       type: 'SET_ANSWER',
@@ -253,11 +273,13 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   const toggleFlag = (): void => {
+    if (isExiting) return;
     if (expireAtUserBoundary() === null || !question || !isModuleStage(session.stage)) return;
     dispatch({ type: 'TOGGLE_FLAG', stage: session.stage, questionId: question.id });
   };
 
   const toggleEliminated = (letter: ChoiceLetter): void => {
+    if (isExiting) return;
     if (expireAtUserBoundary() === null || !question) return;
     setEliminatedByQuestion((previous) => {
       const nextLetters = new Set(previous[question.id] ?? []);
@@ -268,11 +290,13 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   const checkAnswer = (): void => {
+    if (isExiting) return;
     if (expireAtUserBoundary() === null || !question || !answer || session.mode !== 'practice') return;
     setCheckedQuestionIds((previous) => new Set(previous).add(question.id));
   };
 
   const submitActiveModule = (): void => {
+    if (isExiting) return;
     const actionTime = expireAtUserBoundary();
     if (actionTime === null || !isModuleStage(session.stage)) return;
     if (unansweredCount(moduleQuestions, session.answers) > 0) {
@@ -287,6 +311,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   const confirmSubmit = (): void => {
+    if (isExiting) return;
     const actionTime = expireAtUserBoundary();
     if (actionTime === null || !isModuleStage(session.stage) || confirmStage !== session.stage) {
       setConfirmSubmitOpen(false);
@@ -301,11 +326,13 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   const closeSubmitConfirmation = (): void => {
+    if (isExiting) return;
     setConfirmSubmitOpen(false);
     setConfirmStage(null);
   };
 
   const continueBreak = (): void => {
+    if (isExiting) return;
     const currentTime = now();
     setNowMs(currentTime);
     if (session.stage !== 'break') return;
@@ -314,6 +341,10 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   };
 
   const returnToCatalog = (): void => {
+    if (isExiting) return;
+    setIsExiting(true);
+    setReviewOpen(false);
+    setConfirmSubmitOpen(false);
     const currentTime = now();
     setNowMs(currentTime);
     const checkpoint = checkpointQuestionTime(currentTime, session);
@@ -325,11 +356,19 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
         nowMs: currentTime,
       });
     }
+    checkpointSessionRef.current = nextSession;
+    onExitCheckpointRef.current(nextSession);
     if (nextSession.stage === 'complete') {
       void onComplete(scoreAttempt(exam, nextSession.answers, nextSession.secondsByQuestion), nextSession);
       return;
     }
-    void onReturnToCatalog(nextSession);
+    void Promise.resolve(onReturnToCatalog(nextSession)).catch(() => setIsExiting(false));
+  };
+
+  const blockExitingInteraction = (event: { preventDefault: () => void; stopPropagation: () => void }): void => {
+    if (!isExiting) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   if (session.stage === 'complete') {
@@ -344,9 +383,17 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   if (session.stage === 'break') {
     const remaining = session.deadlineMs === null ? null : Math.max(0, Math.ceil((session.deadlineMs - nowMs) / 1_000));
     return (
-      <section className="exam-runner break-panel" aria-labelledby="break-heading">
+      <section
+        className="exam-runner break-panel"
+        aria-labelledby="break-heading"
+        aria-disabled={isExiting}
+        inert={isExiting}
+        onClickCapture={blockExitingInteraction}
+        onKeyDownCapture={blockExitingInteraction}
+        onChangeCapture={blockExitingInteraction}
+      >
         <div className="runner-return-row">
-          <button className="button button-secondary" type="button" onClick={returnToCatalog}>
+          <button className="button button-secondary" type="button" disabled={isExiting} onClick={returnToCatalog}>
             Return to exam catalog
           </button>
         </div>
@@ -354,13 +401,13 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
         <h2 id="break-heading" ref={breakHeadingRef} tabIndex={-1}>Scheduled break</h2>
         <p>Reading and Writing is submitted. You cannot return to those modules.</p>
         {remaining === null ? (
-          <button className="button button-primary" type="button" onClick={continueBreak}>
+          <button className="button button-primary" type="button" disabled={isExiting} onClick={continueBreak}>
             Continue to Math
           </button>
         ) : (
           <>
             <p>Math opens in <span role="timer" aria-label="Break time remaining">{remaining}</span> seconds.</p>
-            <button className="button button-primary" type="button" disabled={remaining > 0} onClick={continueBreak}>
+            <button className="button button-primary" type="button" disabled={isExiting || remaining > 0} onClick={continueBreak}>
               Continue to Math
             </button>
           </>
@@ -374,9 +421,17 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
   const returnFocusRef = reviewButtonRef;
 
   return (
-    <section className="exam-runner" aria-label="Exam runner">
+    <section
+      className="exam-runner"
+      aria-label="Exam runner"
+      aria-disabled={isExiting}
+      inert={isExiting}
+      onClickCapture={blockExitingInteraction}
+      onKeyDownCapture={blockExitingInteraction}
+      onChangeCapture={blockExitingInteraction}
+    >
       <div className="runner-return-row">
-        <button className="button button-secondary" type="button" onClick={returnToCatalog}>
+        <button className="button button-secondary" type="button" disabled={isExiting} onClick={returnToCatalog}>
           Return to exam catalog
         </button>
       </div>
@@ -410,6 +465,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
             onAnswer={setAnswer}
             onToggleEliminated={toggleEliminated}
             onCheckAnswer={checkAnswer}
+            disabled={isExiting}
           />
         </div>
       ) : (
@@ -430,6 +486,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
         }}
         onSubmit={() => submitActiveModule()}
         submitButtonRef={submitButtonRef}
+        disabled={isExiting}
       />
 
       {reviewOpen && reviewStage === session.stage && (
@@ -444,6 +501,7 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
           }}
           onSubmit={() => submitActiveModule()}
           returnFocusRef={returnFocusRef}
+          disabled={isExiting}
         />
       )}
 
@@ -454,15 +512,16 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, onRetu
           className="runner-confirm-dialog"
           onClose={closeSubmitConfirmation}
           returnFocusRef={submitButtonRef}
+          disabled={isExiting}
         >
           <p>
             {unansweredCount(moduleQuestions, session.answers)} unanswered question(s) remain in this module. Submit anyway?
           </p>
           <div className="dialog-actions">
-            <button className="button button-secondary" type="button" onClick={closeSubmitConfirmation}>
+            <button className="button button-secondary" type="button" disabled={isExiting} onClick={closeSubmitConfirmation}>
               Cancel
             </button>
-            <button className="button button-primary" type="button" onClick={confirmSubmit}>
+            <button className="button button-primary" type="button" disabled={isExiting} onClick={confirmSubmit}>
               Submit anyway
             </button>
           </div>

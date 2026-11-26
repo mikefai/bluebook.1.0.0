@@ -16,6 +16,7 @@ interface QuestionPaneProps {
   readonly onAnswer: (answer: string) => void;
   readonly onToggleEliminated: (letter: ChoiceLetter) => void;
   readonly onCheckAnswer: () => void;
+  readonly disabled?: boolean;
 }
 
 export function QuestionPane({
@@ -29,6 +30,7 @@ export function QuestionPane({
   onAnswer,
   onToggleEliminated,
   onCheckAnswer,
+  disabled = false,
 }: QuestionPaneProps): JSX.Element {
   const headingId = useId();
   const hasAnswer = typeof answer === 'string' && answer.trim().length > 0;
@@ -53,13 +55,14 @@ export function QuestionPane({
           eliminated={eliminated}
           onSelect={onAnswer}
           onToggleEliminated={onToggleEliminated}
+          disabled={disabled}
         />
       ) : (
-        <SprInput questionId={question.id} value={answer} onChange={onAnswer} />
+        <SprInput questionId={question.id} value={answer} onChange={onAnswer} disabled={disabled} />
       )}
 
       {mode === 'practice' && hasAnswer && !solutionChecked && (
-        <button className="button button-primary check-answer-button" type="button" onClick={onCheckAnswer}>
+        <button className="button button-primary check-answer-button" type="button" disabled={disabled} onClick={onCheckAnswer}>
           Check answer
         </button>
       )}

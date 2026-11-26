@@ -78,6 +78,45 @@ function repositoryForExams(...exams: readonly Exam[]): ExamRepository {
   };
 }
 
+function installHeldNativeLikeLocks() {
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  let held = true;
+  const pending: Array<{ run: () => Promise<void>; drop: () => void }> = [];
+  const request = vi.fn((_name: string, callback: () => unknown) => new Promise((resolve, reject) => {
+    const run = (): Promise<void> => Promise.resolve()
+      .then(callback)
+      .then(resolve, reject)
+      .then(() => undefined);
+    const drop = (): void => resolve(undefined);
+    if (held) pending.push({ run, drop });
+    else void run();
+  }));
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+
+  return {
+    request,
+    pendingCount: () => pending.length,
+    release: async (): Promise<void> => {
+      held = false;
+      while (pending.length > 0) await pending.shift()!.run();
+    },
+    discard: (): void => {
+      held = false;
+      for (const job of pending.splice(0)) job.drop();
+    },
+    restore: (): void => {
+      if (previous) Object.defineProperty(navigator, 'locks', previous);
+      else Reflect.deleteProperty(navigator, 'locks');
+    },
+  };
+}
+
+async function flushRunnerMicrotasks(): Promise<void> {
+  await act(async () => {
+    for (let index = 0; index < 30; index += 1) await Promise.resolve();
+  });
+}
+
 function practiceSessionAt(target: Exclude<SessionStage, 'complete'>): SessionState {
   let session = createSession(11, 'practice', NOW_MS);
   while (session.stage !== target) {
@@ -124,23 +163,26 @@ function renderRunner(
   now: () => number = () => NOW_MS,
 ) {
   const onPersist = vi.fn<(session: SessionState) => void>();
+  const onExitCheckpoint = vi.fn<(session: SessionState) => void>();
   const onComplete = vi.fn();
   const view = render(
     <ExamRunner
       exam={exam}
       initialSession={initialSession}
       onPersist={onPersist}
+      onExitCheckpoint={onExitCheckpoint}
       onComplete={onComplete}
       onReturnToCatalog={vi.fn()}
       now={now}
     />,
   );
-  return { ...view, onPersist, onComplete };
+  return { ...view, onPersist, onExitCheckpoint, onComplete };
 }
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -902,8 +944,287 @@ describe('ExamRunner', () => {
     await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
 
     await waitFor(() => expect(loadPersistedState(localStorage).activeSession).toBeNull());
-    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(setItem.mock.calls.filter(([key]) => key === GAUNTLET_STORAGE_KEY)).toHaveLength(1);
     expect(loadPersistedState(localStorage).completedAttempts).toHaveLength(1);
     expect(loadPersistedState(localStorage).completedAttempts[0]?.result.pacing.secondsByQuestion[finalQuestion.id]).toBe(9);
+  });
+
+  it('rejects queued autosaves from an invalidated runner after Resume adopts the same attempt', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const exam = examWith(first, second);
+    const { repository } = repositoryFor(exam);
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    const before = loadPersistedState(localStorage);
+    const originalSession = before.activeSession!;
+    const locks = installHeldNativeLikeLocks();
+
+    try {
+      await user.click(screen.getByRole('radio', { name: /option b/i }));
+      await waitFor(() => expect(locks.request).toHaveBeenCalledTimes(1));
+      await user.click(screen.getByRole('button', { name: /mark for review/i }));
+      await user.click(screen.getByRole('button', { name: /next question/i }));
+      await user.click(screen.getByRole('button', { name: /previous question/i }));
+
+      let external = sessionReducer(originalSession, {
+        type: 'SET_ANSWER', stage: 'rw-m1', questionId: first.id, answer: 'C',
+      });
+      external = sessionReducer(external, { type: 'TOGGLE_FLAG', stage: 'rw-m1', questionId: first.id });
+      external = sessionReducer(external, { type: 'NAVIGATE', stage: 'rw-m1', index: 1 });
+      const outsideHistory = {
+        attemptId: 'external-exam-12-attempt',
+        examId: 12 as const,
+        mode: 'practice' as const,
+        completedAtMs: NOW_MS + 1,
+        result: scoreAttempt(validExam(12), {}, {}),
+      };
+      savePersistedState(localStorage, {
+        version: 1,
+        activeSession: external,
+        completedAttempts: [outsideHistory],
+      });
+      const externalRaw = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+      act(() => window.dispatchEvent(new StorageEvent('storage', {
+        key: GAUNTLET_STORAGE_KEY,
+        newValue: externalRaw,
+        storageArea: localStorage,
+      })));
+      expect(screen.queryByRole('region', { name: /exam runner/i })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+      expect(screen.getByText(second.stem)).toBeVisible();
+      await locks.release();
+      await flushRunnerMicrotasks();
+
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(externalRaw);
+      expect(loadPersistedState(localStorage)).toEqual({
+        version: 1,
+        activeSession: external,
+        completedAttempts: [outsideHistory],
+      });
+      expect(screen.getByText(second.stem)).toBeVisible();
+    } finally {
+      locks.discard();
+      locks.restore();
+    }
+  });
+
+  it('rejects queued completion from an invalidated runner after Resume adopts the same attempt', async () => {
+    const user = userEvent.setup();
+    const finalQuestion = mathQuestion(2, 22);
+    const exam = examWith(finalQuestion);
+    const { repository } = repositoryFor(exam);
+    const initialSession = practiceSessionAt('math-m2');
+    savePersistedState(localStorage, { version: 1, activeSession: initialSession, completedAttempts: [] });
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+    const locks = installHeldNativeLikeLocks();
+
+    try {
+      await user.click(screen.getByRole('button', { name: /submit module/i }));
+      await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i })).getByRole('button', { name: /submit/i }));
+      await waitFor(() => expect(locks.request).toHaveBeenCalledTimes(1));
+
+      const external: SessionState = {
+        ...initialSession,
+        answers: { [finalQuestion.id]: 'B' },
+        flaggedQuestionIds: [finalQuestion.id],
+      };
+      const outsideHistory = {
+        attemptId: 'external-exam-12-attempt',
+        examId: 12 as const,
+        mode: 'practice' as const,
+        completedAtMs: NOW_MS + 1,
+        result: scoreAttempt(validExam(12), {}, {}),
+      };
+      savePersistedState(localStorage, {
+        version: 1,
+        activeSession: external,
+        completedAttempts: [outsideHistory],
+      });
+      const externalRaw = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+      act(() => window.dispatchEvent(new StorageEvent('storage', {
+        key: GAUNTLET_STORAGE_KEY,
+        newValue: externalRaw,
+        storageArea: localStorage,
+      })));
+      await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+      await locks.release();
+      await flushRunnerMicrotasks();
+
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(externalRaw);
+      expect(loadPersistedState(localStorage)).toEqual({
+        version: 1,
+        activeSession: external,
+        completedAttempts: [outsideHistory],
+      });
+      expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
+    } finally {
+      locks.discard();
+      locks.restore();
+    }
+  });
+
+  it('locks every runner control while catalog return persistence is held', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Date, 'now').mockImplementation(() => NOW_MS);
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const exam = examWith(first, second);
+    const { repository } = repositoryFor(exam);
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    const exitSnapshot = loadPersistedState(localStorage).activeSession!;
+    const locks = installHeldNativeLikeLocks();
+
+    try {
+      await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+      await waitFor(() => expect(locks.request).toHaveBeenCalledTimes(1));
+      const optionB = screen.getByRole('radio', { name: /option b/i });
+      const flag = screen.getByRole('button', { name: /mark for review/i });
+      const next = screen.getByRole('button', { name: /next question/i });
+      const review = screen.getByRole('button', { name: /review module/i });
+      const submit = screen.getByRole('button', { name: /submit module/i });
+      const returnButton = screen.getByRole('button', { name: /return to exam catalog/i });
+
+      expect(optionB).toBeDisabled();
+      expect(screen.getByRole('button', { name: /eliminate option b/i })).toBeDisabled();
+      expect(flag).toBeDisabled();
+      expect(next).toBeDisabled();
+      expect(review).toBeDisabled();
+      expect(submit).toBeDisabled();
+      expect(returnButton).toBeDisabled();
+      await user.click(optionB);
+      await user.click(flag);
+      await user.click(next);
+      expect(optionB).toHaveAttribute('aria-checked', 'false');
+      expect(flag).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByRole('heading', { name: /question 1/i })).toBeVisible();
+      expect(screen.getByRole('region', { name: /exam runner/i })).toBeVisible();
+
+      await locks.release();
+      await waitFor(() => expect(screen.queryByRole('region', { name: /exam runner/i })).not.toBeInTheDocument());
+      expect(loadPersistedState(localStorage).activeSession).toEqual(exitSnapshot);
+    } finally {
+      locks.discard();
+      locks.restore();
+    }
+  });
+
+  it('recovers the synchronous page-exit checkpoint from sessionStorage after a reload', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const { repository } = repositoryFor(examWith(first, second));
+    let currentTime = NOW_MS;
+    vi.spyOn(Date, 'now').mockImplementation(() => currentTime);
+    const firstMount = render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    await screen.findByRole('region', { name: /exam runner/i });
+    const durableBase = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    const locks = installHeldNativeLikeLocks();
+
+    try {
+      currentTime += 9_000;
+      fireEvent(window, new Event('pagehide'));
+      const checkpointKey = 'SAT_GAUNTLET_RUNNER_EXIT_CHECKPOINT_V1';
+      const checkpointRaw = sessionStorage.getItem(checkpointKey);
+      expect(checkpointRaw).not.toBeNull();
+      firstMount.unmount();
+      locks.discard();
+      locks.restore();
+
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(durableBase);
+      render(<AppShell repository={repository} />);
+      await waitFor(() => expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(9));
+      expect(sessionStorage.getItem(checkpointKey)).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+      currentTime += 1_000;
+      await user.click(screen.getByRole('button', { name: /next question/i }));
+      await waitFor(() => expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(10));
+    } finally {
+      locks.discard();
+      locks.restore();
+    }
+  });
+
+  it('discards a page-exit checkpoint when durable storage changed before reload', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const exam = examWith(first);
+    const { repository } = repositoryFor(exam);
+    vi.spyOn(Date, 'now').mockImplementation(() => NOW_MS);
+    const firstMount = render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    const durable = loadPersistedState(localStorage);
+    const checkpointKey = 'SAT_GAUNTLET_RUNNER_EXIT_CHECKPOINT_V1';
+    const locks = installHeldNativeLikeLocks();
+
+    try {
+      fireEvent(window, new Event('pagehide'));
+      expect(sessionStorage.getItem(checkpointKey)).not.toBeNull();
+      firstMount.unmount();
+      locks.discard();
+      locks.restore();
+      const original = durable.activeSession!;
+      const external = sessionReducer(original, {
+        type: 'SET_ANSWER', stage: 'rw-m1', questionId: first.id, answer: 'C',
+      });
+      savePersistedState(localStorage, { ...durable, activeSession: external });
+      const externalRaw = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+
+      render(<AppShell repository={repository} />);
+      await waitFor(() => expect(sessionStorage.getItem(checkpointKey)).toBeNull());
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(externalRaw);
+      expect(loadPersistedState(localStorage).activeSession).toEqual(external);
+      expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+    } finally {
+      locks.discard();
+      locks.restore();
+    }
+  });
+
+  it('discards a page-exit checkpoint when durable storage changed before reload', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const exam = examWith(first);
+    const { repository } = repositoryFor(exam);
+    vi.spyOn(Date, 'now').mockImplementation(() => NOW_MS);
+    const firstMount = render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    const durable = loadPersistedState(localStorage);
+    const checkpointKey = 'SAT_GAUNTLET_RUNNER_EXIT_CHECKPOINT_V1';
+    const locks = installHeldNativeLikeLocks();
+
+    try {
+      fireEvent(window, new Event('pagehide'));
+      expect(sessionStorage.getItem(checkpointKey)).not.toBeNull();
+      firstMount.unmount();
+      locks.discard();
+      locks.restore();
+      const original = durable.activeSession!;
+      const external = sessionReducer(original, {
+        type: 'SET_ANSWER', stage: 'rw-m1', questionId: first.id, answer: 'C',
+      });
+      savePersistedState(localStorage, { ...durable, activeSession: external });
+      const externalRaw = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+
+      render(<AppShell repository={repository} />);
+      await waitFor(() => expect(sessionStorage.getItem(checkpointKey)).toBeNull());
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(externalRaw);
+      expect(loadPersistedState(localStorage).activeSession).toEqual(external);
+      expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+    } finally {
+      locks.discard();
+      locks.restore();
+    }
   });
 });

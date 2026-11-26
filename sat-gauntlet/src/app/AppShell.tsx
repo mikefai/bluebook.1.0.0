@@ -11,6 +11,13 @@ import {
   type CompletedAttempt,
   type PersistedState,
 } from '../storage/attemptStore';
+import {
+  createRunnerExitCheckpoint,
+  readRunnerExitCheckpoint,
+  removeRunnerExitCheckpoint,
+  writeRunnerExitCheckpoint,
+  type RunnerExitCheckpointRead,
+} from '../storage/runnerExitCheckpoint';
 import { withGauntletWriteLock } from '../storage/writeCoordinator';
 
 interface AppShellProps {
@@ -38,6 +45,14 @@ function emptyPersistedState(): PersistedState {
 function getBrowserStorage(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function getBrowserSessionStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
   } catch {
     return null;
   }
@@ -75,6 +90,7 @@ function serialized(state: PersistedState): string | null {
 
 export function AppShell({ repository }: AppShellProps): JSX.Element {
   const initialReadRef = useRef<PersistedStateRead | null>(null);
+  const initialCheckpointReadRef = useRef<RunnerExitCheckpointRead | null>(null);
   const [persisted, setPersisted] = useState(() => {
     const initial = readPersistedState(emptyPersistedState());
     initialReadRef.current = initial;
@@ -86,22 +102,48 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const unsavedStateRef = useRef<UnsavedSnapshot | null>(null);
   const runnerIdentityRef = useRef<{ attemptId: string; revision: number } | null>(null);
   const runnerQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const runnerGenerationRef = useRef(0);
+  const runnerMountTokenRef = useRef(0);
+  const pendingRunnerExitRef = useRef<{
+    readonly attemptId: string;
+    readonly sourceGeneration: number;
+  } | null>(null);
   const queuedRevisionRef = useRef<{ attemptId: string; revision: number } | null>(null);
   const finalizationQueuedRef = useRef<string | null>(null);
+  const checkpointReconciledRef = useRef(false);
+  const [checkpointReady, setCheckpointReady] = useState(() => {
+    const storage = getBrowserSessionStorage();
+    const checkpointRead: RunnerExitCheckpointRead = storage
+      ? readRunnerExitCheckpoint(storage)
+      : { status: 'unavailable' };
+    initialCheckpointReadRef.current = checkpointRead;
+    return checkpointRead.status !== 'valid';
+  });
   const [notice, setNotice] = useState<string | null>(null);
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const summaries = useMemo(() => repository.list(), [repository]);
 
+  const invalidateRunnerGeneration = useCallback((): number => {
+    runnerGenerationRef.current += 1;
+    pendingRunnerExitRef.current = null;
+    queuedRevisionRef.current = null;
+    finalizationQueuedRef.current = null;
+    return runnerGenerationRef.current;
+  }, []);
+
   const adoptRead = useCallback((latest: PersistedStateRead, exitRunner = true): void => {
+    invalidateRunnerGeneration();
     unsavedStateRef.current = null;
     durableRawRef.current = latest.raw;
     persistedRef.current = latest.state;
     setPersisted(latest.state);
+    const checkpointStorage = getBrowserSessionStorage();
+    if (checkpointStorage) removeRunnerExitCheckpoint(checkpointStorage);
     if (exitRunner) {
       runnerIdentityRef.current = null;
       setActiveExam(null);
     }
-  }, []);
+  }, [invalidateRunnerGeneration]);
 
   const reconcile = useCallback((latest: PersistedStateRead): PersistedState => {
     const unsaved = unsavedStateRef.current;
@@ -152,6 +194,62 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     return () => window.removeEventListener('storage', handleStorage);
   }, [adoptRead]);
 
+  useEffect(() => {
+    if (checkpointReconciledRef.current) return;
+    checkpointReconciledRef.current = true;
+    const checkpointStorage = getBrowserSessionStorage();
+    if (!checkpointStorage) {
+      setCheckpointReady(true);
+      return;
+    }
+    const read = initialCheckpointReadRef.current ?? readRunnerExitCheckpoint(checkpointStorage);
+    initialCheckpointReadRef.current = null;
+    if (read.status === 'missing') {
+      setCheckpointReady(true);
+      return;
+    }
+    if (read.status === 'corrupt') {
+      removeRunnerExitCheckpoint(checkpointStorage);
+      setCheckpointReady(true);
+      return;
+    }
+    if (read.status === 'unavailable') {
+      setCheckpointReady(true);
+      return;
+    }
+
+    const checkpoint = read.checkpoint;
+    void withGauntletWriteLock(() => {
+      const latest = readPersistedState(persistedRef.current, durableRawRef.current);
+      if (!latest.canWrite || !latest.storage) return { status: 'unavailable' as const };
+      const durableAttempt = latest.state.activeSession;
+      if (
+        latest.raw !== checkpoint.baseRaw ||
+        durableAttempt?.attemptId !== checkpoint.attemptId ||
+        checkpoint.session.revision < durableAttempt.revision
+      ) {
+        return { status: 'conflict' as const, latest };
+      }
+      const next: PersistedState = { ...latest.state, activeSession: checkpoint.session };
+      if (!savePersistedState(latest.storage, next)) return { status: 'failed' as const };
+      return { status: 'saved' as const, next };
+    }).then((result) => {
+      if (result.status === 'saved') {
+        const raw = serialized(result.next);
+        durableRawRef.current = raw;
+        unsavedStateRef.current = null;
+        persistedRef.current = result.next;
+        setPersisted(result.next);
+        removeRunnerExitCheckpoint(checkpointStorage);
+      } else if (result.status === 'conflict') {
+        adoptRead(result.latest);
+      }
+      setCheckpointReady(true);
+    }, () => {
+      setCheckpointReady(true);
+    });
+  }, [adoptRead]);
+
   const chooseExam = (
     examId: ExamId,
     mode: SessionMode,
@@ -180,6 +278,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       }
 
       runnerIdentityRef.current = { attemptId: savedSession.attemptId, revision: savedSession.revision };
+      runnerMountTokenRef.current = invalidateRunnerGeneration();
       queuedRevisionRef.current = { attemptId: savedSession.attemptId, revision: savedSession.revision };
       finalizationQueuedRef.current = null;
       setActiveExam(exam);
@@ -215,6 +314,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       persistedRef.current = nextState;
       setPersisted(nextState);
       runnerIdentityRef.current = { attemptId: activeSession.attemptId, revision: activeSession.revision };
+      runnerMountTokenRef.current = invalidateRunnerGeneration();
       queuedRevisionRef.current = { attemptId: activeSession.attemptId, revision: activeSession.revision };
       finalizationQueuedRef.current = null;
       setActiveExam(exam);
@@ -222,9 +322,10 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     });
   };
 
-  const persistRunnerSession = (session: SessionState): Promise<void> => {
+  const persistRunnerSession = (session: SessionState, generation: number): Promise<void> => {
     const queued = queuedRevisionRef.current;
     if (
+      generation !== runnerGenerationRef.current ||
       activeExam === null ||
       session.examId !== activeExam.id ||
       runnerIdentityRef.current?.attemptId !== session.attemptId ||
@@ -233,6 +334,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
 
     queuedRevisionRef.current = { attemptId: session.attemptId, revision: session.revision };
     return enqueueRunnerWork(() => withGauntletWriteLock(() => {
+      if (generation !== runnerGenerationRef.current) return;
       const identity = runnerIdentityRef.current;
       if (
         identity === null ||
@@ -269,7 +371,12 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     }));
   };
 
-  const completeAttempt = (result: AttemptResult, completedSession: SessionState): Promise<void> => {
+  const completeAttempt = (
+    result: AttemptResult,
+    completedSession: SessionState,
+    generation: number,
+  ): Promise<void> => {
+    if (generation !== runnerGenerationRef.current) return runnerQueueRef.current;
     if (finalizationQueuedRef.current === completedSession.attemptId) return runnerQueueRef.current;
     const identity = runnerIdentityRef.current;
     if (
@@ -282,6 +389,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     finalizationQueuedRef.current = completedSession.attemptId;
     queuedRevisionRef.current = { attemptId: completedSession.attemptId, revision: completedSession.revision };
     return enqueueRunnerWork(() => withGauntletWriteLock(() => {
+      if (generation !== runnerGenerationRef.current) return;
       const currentIdentity = runnerIdentityRef.current;
       if (
         currentIdentity === null ||
@@ -330,6 +438,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       }
       persistedRef.current = nextState;
       setPersisted(nextState);
+      invalidateRunnerGeneration();
       runnerIdentityRef.current = null;
       setActiveExam(null);
       setNotice(saveResult === 'saved'
@@ -377,10 +486,45 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     });
   }, [persisted.activeSession, recoverTerminalSnapshot]);
 
-  const leaveRunner = (session: SessionState): Promise<void> => {
-    const queued = persistRunnerSession(session);
+  const writeExitCheckpoint = (session: SessionState, generation: number): void => {
+    const pendingExit = pendingRunnerExitRef.current;
+    if (
+      (generation !== runnerGenerationRef.current &&
+        (pendingExit?.sourceGeneration !== generation || pendingExit.attemptId !== session.attemptId)) ||
+      runnerIdentityRef.current?.attemptId !== session.attemptId
+    ) return;
+    const storage = getBrowserSessionStorage();
+    if (!storage) return;
+    const checkpoint = createRunnerExitCheckpoint(session, durableRawRef.current);
+    if (checkpoint) writeRunnerExitCheckpoint(storage, checkpoint);
+  };
+
+  const leaveRunner = (session: SessionState, generation: number): Promise<void> => {
+    if (
+      generation !== runnerGenerationRef.current ||
+      runnerIdentityRef.current?.attemptId !== session.attemptId
+    ) return runnerQueueRef.current;
+    const exitGeneration = invalidateRunnerGeneration();
+    pendingRunnerExitRef.current = {
+      attemptId: session.attemptId,
+      sourceGeneration: generation,
+    };
+    const queued = persistRunnerSession(session, exitGeneration);
     return queued.finally(() => {
-      if (runnerIdentityRef.current?.attemptId === session.attemptId) {
+      if (
+        runnerGenerationRef.current === exitGeneration &&
+        runnerIdentityRef.current?.attemptId === session.attemptId
+      ) {
+        const savedSession = persistedRef.current.activeSession;
+        if (
+          unsavedStateRef.current === null &&
+          savedSession?.attemptId === session.attemptId &&
+          savedSession.revision >= session.revision
+        ) {
+          const checkpointStorage = getBrowserSessionStorage();
+          if (checkpointStorage) removeRunnerExitCheckpoint(checkpointStorage);
+        }
+        invalidateRunnerGeneration();
         runnerIdentityRef.current = null;
         setActiveExam(null);
       }
@@ -388,6 +532,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   };
 
   const activeSession = persisted.activeSession;
+  const runnerGeneration = runnerMountTokenRef.current;
   const isRunnerActive = activeExam !== null &&
     activeSession?.examId === activeExam.id &&
     activeSession.attemptId === runnerIdentityRef.current?.attemptId;
@@ -409,14 +554,19 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         </p>
       )}
 
-      {isRunnerActive && activeExam && activeSession ? (
+      {!checkpointReady ? (
+        <p className="catalog-notice" role="status" aria-live="polite">
+          Restoring the latest saved progress…
+        </p>
+      ) : isRunnerActive && activeExam && activeSession ? (
         <ExamRunner
-          key={`${activeExam.id}:${activeSession.attemptId}`}
+          key={`${activeExam.id}:${activeSession.attemptId}:${runnerGeneration}`}
           exam={activeExam}
           initialSession={activeSession}
-          onPersist={persistRunnerSession}
-          onComplete={completeAttempt}
-          onReturnToCatalog={leaveRunner}
+          onPersist={(session) => persistRunnerSession(session, runnerGeneration)}
+          onExitCheckpoint={(session) => writeExitCheckpoint(session, runnerGeneration)}
+          onComplete={(result, session) => completeAttempt(result, session, runnerGeneration)}
+          onReturnToCatalog={(session) => leaveRunner(session, runnerGeneration)}
           now={getNowMs}
         />
       ) : (

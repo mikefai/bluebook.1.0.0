@@ -9,6 +9,7 @@ interface ChoiceListProps {
   readonly eliminated: readonly ChoiceLetter[];
   readonly onSelect: (answer: ChoiceLetter) => void;
   readonly onToggleEliminated: (letter: ChoiceLetter) => void;
+  readonly disabled?: boolean;
 }
 
 export function ChoiceList({
@@ -17,6 +18,7 @@ export function ChoiceList({
   eliminated,
   onSelect,
   onToggleEliminated,
+  disabled = false,
 }: ChoiceListProps): JSX.Element {
   const groupRef = useRef<HTMLDivElement>(null);
   const choiceRefs = useRef(new Map<ChoiceLetter, HTMLButtonElement>());
@@ -29,6 +31,7 @@ export function ChoiceList({
   }, [selected]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (disabled) return;
     const target = event.target as HTMLElement;
     const isGroup = target === groupRef.current;
     const isRadio = target.matches('[role="radio"][data-choice]');
@@ -81,6 +84,7 @@ export function ChoiceList({
               aria-checked={isSelected}
               data-choice={letter}
               tabIndex={focusedChoice === letter ? 0 : -1}
+              disabled={disabled}
               onFocus={() => setFocusedChoice(letter)}
               onClick={() => {
                 setFocusedChoice(letter);
@@ -95,6 +99,7 @@ export function ChoiceList({
               type="button"
               aria-label={`Eliminate option ${letter}`}
               aria-pressed={isEliminated}
+              disabled={disabled}
               onClick={() => onToggleEliminated(letter)}
             >
               <span aria-hidden="true">×</span>
