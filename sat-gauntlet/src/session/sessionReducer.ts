@@ -26,6 +26,10 @@ export interface GauntletQuestionLocation {
 }
 
 export interface SessionState {
+  /** Stable identity for this attempt across resumes and storage conflict checks. */
+  readonly attemptId: string;
+  /** Monotonic local revision used to reject stale runner callbacks. */
+  readonly revision: number;
   readonly examId: ExamId;
   readonly mode: SessionMode;
   readonly stage: SessionStage;
@@ -265,12 +269,24 @@ function assertActionTime(state: SessionState, nowMs: number): void {
   }
 }
 
+let fallbackAttemptSequence = 0;
+
+function createAttemptId(examId: ExamId, nowMs: number): string {
+  const cryptoApi = globalThis.crypto;
+  const random = typeof cryptoApi?.randomUUID === 'function'
+    ? cryptoApi.randomUUID()
+    : `${Math.random().toString(36).slice(2)}-${(++fallbackAttemptSequence).toString(36)}`;
+  return `attempt-${examId}-${nowMs.toString(36)}-${random}`;
+}
+
 export function createSession(examId: ExamId, mode: SessionMode, nowMs: number): SessionState {
   if (!isExamId(examId)) throw new RangeError('examId must be one of 11, 12, 13, 14, or 15');
   if (!isMode(mode)) throw new TypeError("mode must be 'timed' or 'practice'");
   assertTimestamp(nowMs, 'nowMs');
 
   return {
+    attemptId: createAttemptId(examId, nowMs),
+    revision: 0,
     examId,
     mode,
     stage: 'rw-m1',
@@ -286,7 +302,7 @@ export function createSession(examId: ExamId, mode: SessionMode, nowMs: number):
   };
 }
 
-export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
+function reduceSession(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
     case 'NAVIGATE': {
       if (state.submittedStages.includes(action.stage as ModuleStage)) {
@@ -428,4 +444,9 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return advance(state, action.nowMs);
     }
   }
+}
+
+export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
+  const next = reduceSession(state, action);
+  return next === state ? state : { ...next, revision: state.revision + 1 };
 }

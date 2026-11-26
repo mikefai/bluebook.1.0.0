@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../app/AppShell';
 import type { Exam, ExamRepository, ExamSummary, ModuleId, Question } from '../../domain/types';
+import { scoreAttempt } from '../../domain/scoreAttempt';
 import { createSession, sessionReducer, type SessionState, type SessionStage } from '../../session/sessionReducer';
 import * as sessionApi from '../../session/sessionReducer';
 import {
@@ -97,6 +98,7 @@ function renderRunner(
       initialSession={initialSession}
       onPersist={onPersist}
       onComplete={onComplete}
+      onReturnToCatalog={vi.fn()}
       now={now}
     />,
   );
@@ -202,6 +204,20 @@ describe('ExamRunner', () => {
 
     expect(screen.getByRole('button', { name: /eliminate option a/i })).toHaveAttribute('aria-pressed', 'true');
     expect(choiceA).toHaveAttribute('aria-checked', 'false');
+    expect(onPersist.mock.calls.every(([state]) => state.answers[question.id] === undefined)).toBe(true);
+  });
+
+  it.each(['{Enter}', ' '])('lets %s toggle elimination without selecting the radio', async (key) => {
+    const user = userEvent.setup();
+    const question = readingQuestion(1, 1);
+    const { onPersist } = renderRunner(examWith(question));
+    const eliminate = screen.getByRole('button', { name: /eliminate option b/i });
+
+    eliminate.focus();
+    await user.keyboard(key);
+
+    expect(eliminate).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('radio', { name: /option b/i })).toHaveAttribute('aria-checked', 'false');
     expect(onPersist.mock.calls.every(([state]) => state.answers[question.id] === undefined)).toBe(true);
   });
 
@@ -324,6 +340,9 @@ describe('ExamRunner', () => {
       state.stage === 'rw-m2' && state.submittedStages.includes('rw-m1'),
     )).toBe(true);
     expect(onPersist.mock.calls.some(([state]) => state.stage === 'rw-m2')).toBe(true);
+    expect(onPersist.mock.calls.some(([state]) =>
+      state.stage === 'rw-m2' && state.secondsByQuestion[question.id] === 1_920,
+    )).toBe(true);
   });
 
   it('closes an unanswered confirmation when the timed module expires underneath it', () => {
@@ -331,7 +350,11 @@ describe('ExamRunner', () => {
     const question = readingQuestion(1, 1);
     const initialSession = createSession(11, 'timed', NOW_MS);
     let currentTime = NOW_MS;
-    const { onPersist } = renderRunner(examWith(question), initialSession, () => currentTime);
+    const { onPersist } = renderRunner(
+      examWith(question, readingQuestion(1, 2), readingQuestion(2, 1)),
+      initialSession,
+      () => currentTime,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /submit module/i }));
     expect(screen.getByRole('alertdialog', { name: /unanswered/i })).toBeVisible();
@@ -348,27 +371,118 @@ describe('ExamRunner', () => {
     expect(onPersist.mock.calls.some(([state]) => state.submittedStages.includes('rw-m2'))).toBe(false);
   });
 
+  it('expires before accepting an answer when a user acts just past the deadline between ticks', async () => {
+    const user = userEvent.setup();
+    const question = readingQuestion(1, 1);
+    const initialSession = createSession(11, 'timed', NOW_MS);
+    let currentTime = NOW_MS;
+    const { onPersist } = renderRunner(examWith(question, readingQuestion(2, 1)), initialSession, () => currentTime);
+    currentTime = initialSession.deadlineMs! + 1;
+
+    await user.click(screen.getByRole('radio', { name: /option b/i }));
+
+    expect(screen.getByText(readingQuestion(2, 1).stem)).toBeVisible();
+    expect(onPersist.mock.calls.some(([state]) => state.answers[question.id] === 'B')).toBe(false);
+  });
+
+  it('expires before accepting navigation when a user acts just past the deadline between ticks', async () => {
+    const user = userEvent.setup();
+    const question = readingQuestion(1, 1);
+    const initialSession = createSession(11, 'timed', NOW_MS);
+    let currentTime = NOW_MS;
+    const { onPersist } = renderRunner(
+      examWith(question, readingQuestion(1, 2), readingQuestion(2, 1)),
+      initialSession,
+      () => currentTime,
+    );
+    currentTime = initialSession.deadlineMs! + 1;
+
+    await user.click(screen.getByRole('button', { name: /next question/i }));
+
+    expect(screen.getByText(readingQuestion(2, 1).stem)).toBeVisible();
+    expect(onPersist.mock.calls.some(([state]) => state.stage === 'rw-m1' && state.currentQuestionIndex === 1)).toBe(false);
+  });
+
+  it('expires before opening submit confirmation when submission occurs just past the deadline', async () => {
+    const user = userEvent.setup();
+    const initialSession = createSession(11, 'timed', NOW_MS);
+    let currentTime = NOW_MS;
+    renderRunner(examWith(readingQuestion(1, 1), readingQuestion(1, 2), readingQuestion(2, 1)), initialSession, () => currentTime);
+    currentTime = initialSession.deadlineMs!;
+
+    await user.click(screen.getByRole('button', { name: /submit module/i }));
+
+    expect(screen.queryByRole('alertdialog', { name: /unanswered/i })).not.toBeInTheDocument();
+    expect(screen.getByText(readingQuestion(2, 1).stem)).toBeVisible();
+  });
+
+  it('persists fractional time for the outgoing question on navigation and submission', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    let currentTime = NOW_MS;
+    const { onPersist } = renderRunner(examWith(first, second), createSession(11, 'practice', NOW_MS), () => currentTime);
+
+    currentTime += 2_250;
+    await user.click(screen.getByRole('button', { name: /next question/i }));
+    expect(onPersist).toHaveBeenLastCalledWith(expect.objectContaining({
+      secondsByQuestion: { [first.id]: 2.25 },
+    }));
+
+    currentTime += 1_375;
+    await user.click(screen.getByRole('button', { name: /submit module/i }));
+    await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i })).getByRole('button', { name: /submit/i }));
+    expect(onPersist.mock.calls.some(([state]) =>
+      state.stage === 'rw-m2' && state.secondsByQuestion[second.id] === 1.375,
+    )).toBe(true);
+  });
+
+  it('closes review on module and break transitions and focuses each incoming heading', async () => {
+    const user = userEvent.setup();
+    const rw1 = readingQuestion(1, 1);
+    const rw2 = readingQuestion(2, 1);
+    const math1 = mathQuestion(1, 1);
+    renderRunner(examWith(rw1, rw2, math1));
+
+    await user.click(screen.getByRole('button', { name: /review module/i }));
+    await user.click(within(screen.getByRole('dialog', { name: /review module/i })).getByRole('button', { name: /submit module/i }));
+    await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i })).getByRole('button', { name: /submit/i }));
+    expect(screen.queryByRole('dialog', { name: /review module/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /question 1/i })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: /review module/i }));
+    await user.click(within(screen.getByRole('dialog', { name: /review module/i })).getByRole('button', { name: /submit module/i }));
+    await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i })).getByRole('button', { name: /submit/i }));
+    expect(screen.getByRole('heading', { name: /scheduled break/i })).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: /review module/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /continue to math/i }));
+    expect(screen.getByRole('heading', { name: /question 1/i })).toHaveFocus();
+  });
+
   it('calls onComplete only after the final module is submitted', async () => {
     const user = userEvent.setup();
     const finalQuestion = mathQuestion(2, 22);
+    let currentTime = NOW_MS;
     const { onPersist, onComplete } = renderRunner(
       examWith(finalQuestion),
       practiceSessionAt('math-m2'),
+      () => currentTime,
     );
 
     await user.click(screen.getByRole('button', { name: /submit module/i }));
     expect(onComplete).not.toHaveBeenCalled();
     const confirmation = screen.getByRole('alertdialog', { name: /unanswered/i });
+    currentTime += 3_250;
     await user.click(within(confirmation).getByRole('button', { name: /submit/i }));
 
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(onPersist.mock.calls.some(([state]) =>
-      state.stage === 'complete' &&
-      state.submittedStages.includes('rw-m1') &&
-      state.submittedStages.includes('rw-m2') &&
-      state.submittedStages.includes('math-m1') &&
-      state.submittedStages.includes('math-m2'),
-    )).toBe(true);
+    expect(onComplete.mock.calls[0]?.[1]).toMatchObject({
+      stage: 'complete',
+      submittedStages: ['rw-m1', 'rw-m2', 'math-m1', 'math-m2'],
+    });
+    expect(onPersist.mock.calls.some(([state]) => state.stage === 'complete')).toBe(false);
+    expect(onComplete.mock.calls[0]?.[0].pacing.secondsByQuestion[finalQuestion.id]).toBe(3.25);
   });
 
   it('loads Practice question content after mode confirmation and persists runner changes through AppShell', async () => {
@@ -445,5 +559,176 @@ describe('ExamRunner', () => {
       currentQuestionIndex: 0,
       answers: { [first.id]: 'B' },
     });
+  });
+
+  it('retains answer, flag, and navigation mutations after failed same-stage writes and catalog resume', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const exam = examWith(first, second);
+    const { repository } = repositoryFor(exam);
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    const durableBase = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+
+    await user.click(screen.getByRole('radio', { name: /option b/i }));
+    await user.click(screen.getByRole('button', { name: /mark for review/i }));
+    await user.click(screen.getByRole('button', { name: /next question/i }));
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+
+    expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(durableBase);
+    expect(screen.getByText(second.stem)).toBeVisible();
+    expect(screen.getByRole('button', { name: /mark for review/i })).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', { name: /previous question/i }));
+    expect(screen.getByRole('radio', { name: /option b/i })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: /mark for review/i })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('exits a stale runner after a delivered storage event advances the durable session', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const { repository } = repositoryFor(examWith(first, second));
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    const durable = loadPersistedState(localStorage);
+    const active = durable.activeSession!;
+    const advanced = sessionReducer(active, { type: 'NAVIGATE', stage: 'rw-m1', index: 1 });
+    savePersistedState(localStorage, { ...durable, activeSession: advanced });
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', {
+        key: GAUNTLET_STORAGE_KEY,
+        newValue: localStorage.getItem(GAUNTLET_STORAGE_KEY),
+        storageArea: localStorage,
+      }));
+    });
+
+    expect(screen.queryByRole('region', { name: /exam runner/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible();
+    expect(loadPersistedState(localStorage).activeSession?.currentQuestionIndex).toBe(1);
+  });
+
+  it('detects an undispatched external change before a stale answer write', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const { repository } = repositoryFor(examWith(first));
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: createSession(12, 'practice', NOW_MS + 1),
+      completedAttempts: [],
+    });
+
+    await user.click(screen.getByRole('radio', { name: /option b/i }));
+
+    expect(loadPersistedState(localStorage).activeSession?.examId).toBe(12);
+    expect(screen.queryByRole('region', { name: /exam runner/i })).not.toBeInTheDocument();
+  });
+
+  it('does not overwrite Exam 12 when a stale final confirmation races with external completion', async () => {
+    const user = userEvent.setup();
+    const finalQuestion = mathQuestion(2, 22);
+    const exam = examWith(finalQuestion);
+    const { repository } = repositoryFor(exam);
+    const finalSession = practiceSessionAt('math-m2');
+    savePersistedState(localStorage, { version: 1, activeSession: finalSession, completedAttempts: [] });
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /submit module/i }));
+
+    const externalHistory = {
+      attemptId: finalSession.attemptId,
+      examId: 11 as const,
+      mode: 'practice' as const,
+      completedAtMs: NOW_MS + 10,
+      result: scoreAttempt(exam, finalSession.answers, finalSession.secondsByQuestion),
+    };
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: createSession(12, 'practice', NOW_MS + 11),
+      completedAttempts: [externalHistory],
+    });
+
+    await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i })).getByRole('button', { name: /submit/i }));
+
+    const after = loadPersistedState(localStorage);
+    expect(after.activeSession?.examId).toBe(12);
+    expect(after.completedAttempts.filter(({ attemptId }) => attemptId === finalSession.attemptId)).toHaveLength(1);
+  });
+
+  it('keeps a failed atomic terminal save in memory without claiming it is durable, and resumes disk after reload', async () => {
+    const user = userEvent.setup();
+    const finalQuestion = mathQuestion(2, 22);
+    const exam = examWith(finalQuestion);
+    const { repository } = repositoryFor(exam);
+    const finalSession = practiceSessionAt('math-m2');
+    savePersistedState(localStorage, { version: 1, activeSession: finalSession, completedAttempts: [] });
+    const diskBefore = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const firstRender = render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /submit module/i }));
+    await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i })).getByRole('button', { name: /submit/i }));
+
+    expect(screen.getByRole('status')).toHaveTextContent(/could not be saved to storage/i);
+    expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(diskBefore);
+    expect(loadPersistedState(localStorage).completedAttempts).toHaveLength(0);
+
+    firstRender.unmount();
+    setItem.mockRestore();
+    render(<AppShell repository={repository} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /resume exam 11/i })).toBeVisible());
+    expect(loadPersistedState(localStorage).activeSession?.stage).toBe('math-m2');
+  });
+
+  it('recovers a valid legacy terminal session into completed history once', async () => {
+    const finalQuestion = mathQuestion(2, 22);
+    const exam = examWith(finalQuestion);
+    const { repository } = repositoryFor(exam);
+    let terminal = practiceSessionAt('math-m2');
+    terminal = sessionReducer(terminal, {
+      type: 'SUBMIT_STAGE',
+      stage: 'math-m2',
+      nowMs: NOW_MS + 1,
+    });
+    const legacySession = Object.fromEntries(
+      Object.entries(terminal).filter(([key]) => key !== 'attemptId' && key !== 'revision'),
+    );
+    localStorage.setItem(GAUNTLET_STORAGE_KEY, JSON.stringify({
+      version: 1,
+      activeSession: legacySession,
+      completedAttempts: [],
+    }));
+
+    render(<AppShell repository={repository} />);
+
+    await waitFor(() => expect(loadPersistedState(localStorage).activeSession).toBeNull());
+    const recovered = loadPersistedState(localStorage);
+    expect(recovered.completedAttempts).toHaveLength(1);
+    expect(recovered.completedAttempts[0]?.attemptId).toBe(
+      `legacy-11-practice-${terminal.stageStartedAtMs.toString(36)}`,
+    );
+    expect(screen.queryByRole('button', { name: /resume exam 11/i })).not.toBeInTheDocument();
+  });
+
+  it('persists fractional question time before returning to the catalog', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW_MS);
+    const first = readingQuestion(1, 1);
+    const { repository } = repositoryFor(examWith(first));
+    render(<AppShell repository={repository} />);
+    fireEvent.click(screen.getByRole('button', { name: /start exam 11/i }));
+    fireEvent.click(screen.getByRole('button', { name: /practice/i }));
+    vi.setSystemTime(NOW_MS + 1_250);
+
+    fireEvent.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+
+    expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(1.25);
   });
 });

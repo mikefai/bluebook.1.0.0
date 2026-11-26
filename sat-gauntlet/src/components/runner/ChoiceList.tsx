@@ -29,8 +29,11 @@ export function ChoiceList({
   }, [selected]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const targetChoice = (event.target as HTMLElement).closest<HTMLElement>('[data-choice]')
-      ?.dataset.choice as ChoiceLetter | undefined;
+    const target = event.target as HTMLElement;
+    const isGroup = target === groupRef.current;
+    const isRadio = target.matches('[role="radio"][data-choice]');
+    if (!isGroup && !isRadio) return;
+    const targetChoice = isRadio ? target.dataset.choice as ChoiceLetter : undefined;
     const activeChoice = targetChoice ?? focusedChoice;
 
     if (event.key === ' ' || event.key === 'Enter') {

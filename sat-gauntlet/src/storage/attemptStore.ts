@@ -253,6 +253,8 @@ function expectedDeadline(mode: SessionMode, stage: SessionStage, stageStartedAt
 function isSessionState(value: unknown): value is SessionState {
   if (
     !hasExactKeys(value, [
+      'attemptId',
+      'revision',
       'examId',
       'mode',
       'stage',
@@ -272,6 +274,8 @@ function isSessionState(value: unknown): value is SessionState {
 
   const session = value;
   if (
+    !isSafeIdentifier(session.attemptId) ||
+    !isNonnegativeInteger(session.revision) ||
     !isExamId(session.examId) ||
     !isMode(session.mode) ||
     !isExpectedStage(session.stage) ||
@@ -582,15 +586,48 @@ const LEGACY_SESSION_KEYS = [
   'submittedStages',
 ] as const;
 
-/** Normalize only the immediately previous V1 shape that predates per-question timing. */
+const PREVIOUS_SESSION_KEYS = [
+  'examId',
+  'mode',
+  'stage',
+  'stageStartedAtMs',
+  'deadlineMs',
+  'currentQuestionIndex',
+  'answers',
+  'notes',
+  'highlights',
+  'secondsByQuestion',
+  'flaggedQuestionIds',
+  'submittedStages',
+] as const;
+
+/** Add identity and revision to valid V1 session shapes written before conflict-safe saves. */
 function normalizePreviousV1Session(value: unknown): unknown {
   if (!hasExactKeys(value, ['version', 'activeSession', 'completedAttempts'])) return value;
   if (value.version !== 1 || value.activeSession === null) return value;
-  if (!hasExactKeys(value.activeSession, LEGACY_SESSION_KEYS)) return value;
+  const active = value.activeSession;
+  const missingTiming = hasExactKeys(active, LEGACY_SESSION_KEYS);
+  const missingIdentity = hasExactKeys(active, PREVIOUS_SESSION_KEYS);
+  if (!missingTiming && !missingIdentity) return value;
+
+  const examId = (active as UnknownRecord).examId;
+  const mode = (active as UnknownRecord).mode;
+  const stageStartedAtMs = (active as UnknownRecord).stageStartedAtMs;
+  if (
+    !isExamId(examId) ||
+    !isMode(mode) ||
+    !isFiniteNonnegative(stageStartedAtMs)
+  ) return value;
+  const attemptId = `legacy-${examId}-${mode}-${stageStartedAtMs.toString(36)}`;
 
   return {
     version: value.version,
-    activeSession: { ...value.activeSession, secondsByQuestion: {} },
+    activeSession: {
+      ...(active as UnknownRecord),
+      ...(missingTiming ? { secondsByQuestion: {} } : {}),
+      attemptId,
+      revision: 0,
+    },
     completedAttempts: value.completedAttempts,
   };
 }

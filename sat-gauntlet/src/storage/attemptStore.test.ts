@@ -211,12 +211,12 @@ describe('attemptStore', () => {
     }
   });
 
-  it('normalizes only a valid previous-format V1 session missing secondsByQuestion', () => {
+  it('normalizes a valid legacy V1 session missing timing and attempt identity', () => {
     const currentState = persistedState();
     const activeSession = currentState.activeSession;
     if (activeSession === null) throw new Error('Expected fixture active session');
     const legacySession = Object.fromEntries(
-      Object.entries(activeSession).filter(([key]) => key !== 'secondsByQuestion'),
+      Object.entries(activeSession).filter(([key]) => !['secondsByQuestion', 'attemptId', 'revision'].includes(key)),
     );
     const legacyState = { ...currentState, activeSession: legacySession };
     const legacyBytes = JSON.stringify(legacyState);
@@ -226,7 +226,12 @@ describe('attemptStore', () => {
 
     expect(loaded).toEqual({
       ...currentState,
-      activeSession: { ...activeSession, secondsByQuestion: {} },
+      activeSession: {
+        ...activeSession,
+        attemptId: `legacy-11-timed-${activeSession.stageStartedAtMs.toString(36)}`,
+        revision: 0,
+        secondsByQuestion: {},
+      },
     });
     expect(loaded.activeSession?.deadlineMs).toBe(1_921_000);
     expect(loaded.activeSession?.answers).toEqual({ 'sat11-rw-m1-01': 'B' });
@@ -254,6 +259,23 @@ describe('attemptStore', () => {
       activeSession: Object.fromEntries([...Object.entries(legacySession), ['__proto__', true]]),
     };
     expectSafeFallback(storageWithPayload(JSON.stringify(invalidUnsafeKey)));
+  });
+
+  it('assigns stable attempt identity when migrating the previous timed V1 session shape', () => {
+    const currentState = persistedState();
+    const activeSession = currentState.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+    const previousSession = Object.fromEntries(
+      Object.entries(activeSession).filter(([key]) => key !== 'attemptId' && key !== 'revision'),
+    );
+    const storage = storageWithPayload(JSON.stringify({ ...currentState, activeSession: previousSession }));
+
+    const firstLoad = loadPersistedState(storage);
+    const secondLoad = loadPersistedState(storage);
+
+    expect(firstLoad.activeSession?.attemptId).toBe(`legacy-11-timed-${activeSession.stageStartedAtMs.toString(36)}`);
+    expect(firstLoad.activeSession?.revision).toBe(0);
+    expect(secondLoad).toEqual(firstLoad);
   });
 
   it('falls back for corrupt JSON and non-object top-level values without touching the current app key', () => {
@@ -292,6 +314,20 @@ describe('attemptStore', () => {
       (state: any) => ({
         ...state,
         activeSession: { ...state.activeSession, mode: 'fast' },
+      }),
+    ],
+    [
+      'invalid attempt identity',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, attemptId: '__proto__' },
+      }),
+    ],
+    [
+      'invalid attempt revision',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, revision: -1 },
       }),
     ],
     [

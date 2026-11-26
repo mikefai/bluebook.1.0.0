@@ -19,6 +19,7 @@ export interface ExamRunnerProps {
   readonly initialSession: SessionState;
   readonly onPersist: (session: SessionState) => void;
   readonly onComplete: (result: AttemptResult, completedSession: SessionState) => void;
+  readonly onReturnToCatalog: () => void;
   readonly now: () => number;
 }
 
@@ -56,21 +57,24 @@ function unansweredCount(questions: readonly Question[], answers: SessionState['
   }).length;
 }
 
-export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }: ExamRunnerProps): JSX.Element {
+export function ExamRunner({ exam, initialSession, onPersist, onComplete, onReturnToCatalog, now }: ExamRunnerProps): JSX.Element {
   const [session, dispatch] = useReducer(sessionReducer, initialSession);
   const [nowMs, setNowMs] = useState(() => now());
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewStage, setReviewStage] = useState<ModuleStage | null>(null);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [confirmStage, setConfirmStage] = useState<ModuleStage | null>(null);
   const [checkedQuestionIds, setCheckedQuestionIds] = useState<ReadonlySet<string>>(() => new Set());
   const [eliminatedByQuestion, setEliminatedByQuestion] = useState<Readonly<Record<string, readonly ChoiceLetter[]>>>(() => ({}));
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const breakHeadingRef = useRef<HTMLHeadingElement>(null);
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const lastPersistedSessionRef = useRef(initialSession);
   const previousLocationRef = useRef(`${initialSession.stage}:${initialSession.currentQuestionIndex}`);
   const previousStageRef = useRef(initialSession.stage);
   const completionSentRef = useRef(false);
+  const activeTimingRef = useRef<{ stage: SessionStage; questionId: string | null; startedAtMs: number } | null>(null);
 
   const moduleQuestions = useMemo(() => questionsForStage(exam, session.stage), [exam, session.stage]);
   const question = moduleQuestions[session.currentQuestionIndex];
@@ -79,25 +83,85 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
   const checked = question !== undefined && checkedQuestionIds.has(question.id);
   const eliminated = question ? eliminatedByQuestion[question.id] ?? [] : [];
 
+  if (activeTimingRef.current === null) {
+    activeTimingRef.current = {
+      stage: session.stage,
+      questionId: question?.id ?? null,
+      startedAtMs: now(),
+    };
+  }
+
+  const accrueQuestionTime = (throughMs: number, sourceSession: SessionState = session): void => {
+    const timing = activeTimingRef.current;
+    if (
+      !timing ||
+      !isModuleStage(sourceSession.stage) ||
+      timing.stage !== sourceSession.stage ||
+      timing.questionId === null
+    ) return;
+    const endMs = Math.max(timing.startedAtMs, Math.min(throughMs,
+      sourceSession.mode === 'timed' && sourceSession.deadlineMs !== null
+        ? sourceSession.deadlineMs
+        : throughMs));
+    const elapsedSeconds = (endMs - timing.startedAtMs) / 1_000;
+    if (elapsedSeconds > 0) {
+      dispatch({
+        type: 'ADD_QUESTION_TIME',
+        stage: sourceSession.stage,
+        questionId: timing.questionId,
+        elapsedSeconds,
+      });
+    }
+    timing.startedAtMs = endMs;
+  };
+
+  const expireAtUserBoundary = (): number | null => {
+    const currentTime = now();
+    setNowMs(currentTime);
+    if (
+      session.mode !== 'timed' ||
+      session.deadlineMs === null ||
+      session.stage === 'complete' ||
+      currentTime < session.deadlineMs
+    ) return currentTime;
+    accrueQuestionTime(session.deadlineMs);
+    dispatch({ type: 'EXPIRE_STAGE', stage: session.stage, nowMs: currentTime });
+    setConfirmSubmitOpen(false);
+    setConfirmStage(null);
+    setReviewOpen(false);
+    setReviewStage(null);
+    return null;
+  };
+
   useEffect(() => {
     if (session === lastPersistedSessionRef.current) return;
     lastPersistedSessionRef.current = session;
-    onPersist(session);
+    if (session.stage !== 'complete') onPersist(session);
   }, [onPersist, session]);
 
   useEffect(() => {
     const location = `${session.stage}:${session.currentQuestionIndex}`;
     if (location === previousLocationRef.current) return;
     previousLocationRef.current = location;
-    questionHeadingRef.current?.focus();
+    if (session.stage === 'break') breakHeadingRef.current?.focus();
+    else questionHeadingRef.current?.focus();
+    activeTimingRef.current = {
+      stage: session.stage,
+      questionId: moduleQuestions[session.currentQuestionIndex]?.id ?? null,
+      startedAtMs: now(),
+    };
   }, [session.currentQuestionIndex, session.stage]);
 
   useEffect(() => {
+    if (reviewStage !== session.stage) {
+      setReviewOpen(false);
+      setReviewStage(null);
+    }
     if (confirmSubmitOpen && confirmStage !== session.stage) {
       setConfirmSubmitOpen(false);
       setConfirmStage(null);
     }
-  }, [confirmStage, confirmSubmitOpen, session.stage]);
+  }, [confirmStage, confirmSubmitOpen, reviewStage, session.stage]);
 
   useEffect(() => {
     const previousStage = previousStageRef.current;
@@ -119,7 +183,10 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
     const updateClock = (): void => {
       const currentTime = now();
       setNowMs(currentTime);
-      dispatch({ type: 'EXPIRE_STAGE', stage: timerStage, nowMs: currentTime });
+      if (session.deadlineMs !== null && currentTime >= session.deadlineMs) {
+        accrueQuestionTime(session.deadlineMs);
+        dispatch({ type: 'EXPIRE_STAGE', stage: timerStage, nowMs: currentTime });
+      }
     };
 
     updateClock();
@@ -128,12 +195,14 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
   }, [now, session.deadlineMs, session.mode, session.stage]);
 
   const navigate = (index: number): void => {
-    if (!isModuleStage(session.stage)) return;
+    const actionTime = expireAtUserBoundary();
+    if (actionTime === null || !isModuleStage(session.stage)) return;
+    accrueQuestionTime(actionTime);
     dispatch({ type: 'NAVIGATE', stage: session.stage, index });
   };
 
   const setAnswer = (nextAnswer: string): void => {
-    if (!question || !isModuleStage(session.stage)) return;
+    if (expireAtUserBoundary() === null || !question || !isModuleStage(session.stage)) return;
     dispatch({
       type: 'SET_ANSWER',
       stage: session.stage,
@@ -148,12 +217,12 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
   };
 
   const toggleFlag = (): void => {
-    if (!question || !isModuleStage(session.stage)) return;
+    if (expireAtUserBoundary() === null || !question || !isModuleStage(session.stage)) return;
     dispatch({ type: 'TOGGLE_FLAG', stage: session.stage, questionId: question.id });
   };
 
   const toggleEliminated = (letter: ChoiceLetter): void => {
-    if (!question) return;
+    if (expireAtUserBoundary() === null || !question) return;
     setEliminatedByQuestion((previous) => {
       const nextLetters = new Set(previous[question.id] ?? []);
       if (nextLetters.has(letter)) nextLetters.delete(letter);
@@ -163,29 +232,33 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
   };
 
   const checkAnswer = (): void => {
-    if (!question || !answer || session.mode !== 'practice') return;
+    if (expireAtUserBoundary() === null || !question || !answer || session.mode !== 'practice') return;
     setCheckedQuestionIds((previous) => new Set(previous).add(question.id));
   };
 
   const submitActiveModule = (): void => {
-    if (!isModuleStage(session.stage)) return;
+    const actionTime = expireAtUserBoundary();
+    if (actionTime === null || !isModuleStage(session.stage)) return;
     if (unansweredCount(moduleQuestions, session.answers) > 0) {
       setConfirmStage(session.stage);
       setReviewOpen(false);
       setConfirmSubmitOpen(true);
       return;
     }
-    dispatch({ type: 'SUBMIT_STAGE', stage: session.stage, nowMs: now() });
+    accrueQuestionTime(actionTime);
+    dispatch({ type: 'SUBMIT_STAGE', stage: session.stage, nowMs: actionTime });
     setReviewOpen(false);
   };
 
   const confirmSubmit = (): void => {
-    if (!isModuleStage(session.stage) || confirmStage !== session.stage) {
+    const actionTime = expireAtUserBoundary();
+    if (actionTime === null || !isModuleStage(session.stage) || confirmStage !== session.stage) {
       setConfirmSubmitOpen(false);
       setConfirmStage(null);
       return;
     }
-    dispatch({ type: 'SUBMIT_STAGE', stage: session.stage, nowMs: now() });
+    accrueQuestionTime(actionTime);
+    dispatch({ type: 'SUBMIT_STAGE', stage: session.stage, nowMs: actionTime });
     setConfirmSubmitOpen(false);
     setConfirmStage(null);
     setReviewOpen(false);
@@ -197,8 +270,41 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
   };
 
   const continueBreak = (): void => {
+    const currentTime = now();
+    setNowMs(currentTime);
     if (session.stage !== 'break') return;
-    dispatch({ type: 'CONTINUE_BREAK', stage: 'break', nowMs: now() });
+    if (session.mode === 'timed' && session.deadlineMs !== null && currentTime < session.deadlineMs) return;
+    dispatch({ type: 'CONTINUE_BREAK', stage: 'break', nowMs: currentTime });
+  };
+
+  const returnToCatalog = (): void => {
+    const currentTime = now();
+    setNowMs(currentTime);
+    let nextSession = session;
+    const timing = activeTimingRef.current;
+    if (timing && isModuleStage(session.stage) && timing.questionId !== null) {
+      const endMs = session.mode === 'timed' && session.deadlineMs !== null
+        ? Math.min(currentTime, session.deadlineMs)
+        : currentTime;
+      const elapsedSeconds = Math.max(0, (endMs - timing.startedAtMs) / 1_000);
+      if (elapsedSeconds > 0) {
+        nextSession = sessionReducer(nextSession, {
+          type: 'ADD_QUESTION_TIME',
+          stage: session.stage,
+          questionId: timing.questionId,
+          elapsedSeconds,
+        });
+      }
+      if (session.mode === 'timed' && session.deadlineMs !== null && currentTime >= session.deadlineMs) {
+        nextSession = sessionReducer(nextSession, {
+          type: 'EXPIRE_STAGE',
+          stage: session.stage,
+          nowMs: currentTime,
+        });
+      }
+    }
+    if (nextSession !== session) onPersist(nextSession);
+    onReturnToCatalog();
   };
 
   if (session.stage === 'complete') {
@@ -214,8 +320,13 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
     const remaining = session.deadlineMs === null ? null : Math.max(0, Math.ceil((session.deadlineMs - nowMs) / 1_000));
     return (
       <section className="exam-runner break-panel" aria-labelledby="break-heading">
+        <div className="runner-return-row">
+          <button className="button button-secondary" type="button" onClick={returnToCatalog}>
+            Return to exam catalog
+          </button>
+        </div>
         <p className="section-eyebrow">Exam {exam.id}</p>
-        <h2 id="break-heading">Scheduled break</h2>
+        <h2 id="break-heading" ref={breakHeadingRef} tabIndex={-1}>Scheduled break</h2>
         <p>Reading and Writing is submitted. You cannot return to those modules.</p>
         {remaining === null ? (
           <button className="button button-primary" type="button" onClick={continueBreak}>
@@ -239,6 +350,11 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
 
   return (
     <section className="exam-runner" aria-label="Exam runner">
+      <div className="runner-return-row">
+        <button className="button button-secondary" type="button" onClick={returnToCatalog}>
+          Return to exam catalog
+        </button>
+      </div>
       <RunnerHeader
         examId={exam.id}
         stage={activeModuleStage}
@@ -283,12 +399,15 @@ export function ExamRunner({ exam, initialSession, onPersist, onComplete, now }:
         onPrevious={() => navigate(session.currentQuestionIndex - 1)}
         onNext={() => navigate(session.currentQuestionIndex + 1)}
         onToggleFlag={toggleFlag}
-        onReview={() => setReviewOpen(true)}
+        onReview={() => {
+          setReviewStage(activeModuleStage);
+          setReviewOpen(true);
+        }}
         onSubmit={() => submitActiveModule()}
         submitButtonRef={submitButtonRef}
       />
 
-      {reviewOpen && (
+      {reviewOpen && reviewStage === session.stage && (
         <ReviewDrawer
           questions={moduleQuestions}
           session={session}

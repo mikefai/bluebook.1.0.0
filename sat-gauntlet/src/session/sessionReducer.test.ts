@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { createSession, sessionReducer, type SessionAction } from './sessionReducer';
 
 describe('sessionReducer', () => {
+  it('gives each attempt a stable identity and increments its revision only for state changes', () => {
+    const first = createSession(11, 'practice', 1_000);
+    const second = createSession(11, 'practice', 1_000);
+    const unchanged = sessionReducer(first, { type: 'EXPIRE_STAGE', stage: 'rw-m1', nowMs: 1_001 });
+    const navigated = sessionReducer(first, { type: 'NAVIGATE', stage: 'rw-m1', index: 1 });
+
+    expect(first.attemptId).not.toBe(second.attemptId);
+    expect(first.revision).toBe(0);
+    expect(unchanged).toBe(first);
+    expect(navigated).toMatchObject({ attemptId: first.attemptId, revision: 1, currentQuestionIndex: 1 });
+  });
+
   it('creates a timed session at Reading and Writing Module 1 with an absolute deadline', () => {
     const session = createSession(11, 'timed', 1_000);
 
