@@ -158,6 +158,47 @@ describe('ExamCatalog', () => {
     expect(onReviewResult).toHaveBeenCalledExactlyOnceWith(11, 'exam-11-20');
   });
 
+  it('renders distinct review actions for arbitrary UTF-16 attempt IDs', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    const attemptIds = [
+      String.fromCharCode(0xd800),
+      String.fromCharCode(0xdc00),
+      '\ufffd',
+      'section:attempt/module',
+      'section-attempt-module',
+      'section%3Aattempt%2Fmodule',
+    ];
+    const history = attemptIds.map((attemptId, index) => ({
+      ...completedAttempt(11, 36, 29, NOW_MS + index),
+      attemptId,
+    }));
+    const onReviewResult = vi.fn();
+    render(
+      <ExamCatalog
+        summaries={repository.list()}
+        history={history}
+        activeSession={null}
+        canReviewResults={true}
+        onChoose={vi.fn()}
+        onReviewResult={onReviewResult}
+      />,
+    );
+
+    const exam11 = within(screen.getByRole('article', { name: /exam 11/i }));
+    const reviewButtons = exam11.getAllByRole('button', { name: /review exam 11 attempt/i });
+    expect(reviewButtons).toHaveLength(attemptIds.length);
+    expect(new Set(reviewButtons.map((button) => button.id)).size).toBe(attemptIds.length);
+
+    for (const button of reviewButtons) await user.click(button);
+
+    expect(onReviewResult.mock.calls).toEqual(
+      [...history]
+        .sort((left, right) => right.completedAtMs - left.completedAtMs)
+        .map((attempt) => [11, attempt.attemptId]),
+    );
+  });
+
   it('hides completed answer-review actions while an attempt is active', () => {
     const repository = fakeRepository();
     const activeSession = createSession(11, 'practice', NOW_MS);

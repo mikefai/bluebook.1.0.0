@@ -21,6 +21,7 @@ const DELIMITERS: readonly Delimiter[] = [
   { open: '\\[', close: '\\]', displayMode: true },
   { open: '\\(', close: '\\)', displayMode: false },
   { open: '$$', close: '$$', displayMode: true },
+  { open: '$', close: '$', displayMode: false },
 ];
 
 const TRUST_REQUIRED_COMMAND = /\\(?:href|url|includegraphics|htmlClass|htmlId|htmlStyle|htmlData)\b/u;
@@ -36,6 +37,10 @@ function findOpening(text: string, from: number): { readonly index: number; read
     if (isEscapedAt(text, index)) continue;
     for (const delimiter of DELIMITERS) {
       if (!text.startsWith(delimiter.open, index)) continue;
+      if (
+        delimiter.open === '$' &&
+        (text[index - 1] === '$' || text[index + 1] === '$' || /\s/u.test(text[index + 1] ?? ''))
+      ) continue;
       return { index, delimiter };
     }
   }
@@ -45,10 +50,29 @@ function findOpening(text: string, from: number): { readonly index: number; read
 function findClosing(text: string, from: number, delimiter: Delimiter): number {
   for (let index = from; index <= text.length - delimiter.close.length; index += 1) {
     if (!isEscapedAt(text, index) && text.startsWith(delimiter.close, index)) {
+      if (
+        delimiter.close === '$' &&
+        (text[index - 1] === '$' || text[index + 1] === '$' || /\s/u.test(text[index - 1] ?? ''))
+      ) continue;
       return index;
     }
   }
   return -1;
+}
+
+function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
+  const candidate = value.trim();
+  if (!candidate || candidate.includes('$') || /\d/u.test(suffix[0] ?? '')) return false;
+
+  const commands = /\\[A-Za-z]+/u.test(candidate);
+  if (commands) {
+    if (/\\text\s*\{[^}]*[A-Za-z]{2,}/u.test(candidate)) return false;
+    return true;
+  }
+
+  const variables = candidate.match(/\p{L}+/gu) ?? [];
+  if (variables.length === 0 || variables.some((variable) => Array.from(variable).length !== 1)) return false;
+  return /[+\-*/=<>^_]/u.test(candidate) || (variables.length === 1 && candidate === variables[0]);
 }
 
 function splitText(text: string): readonly Segment[] {
@@ -71,13 +95,17 @@ function splitText(text: string): readonly Segment[] {
     }
 
     const value = text.slice(bodyStart, closingIndex);
-    if (value.trim().length === 0) {
-      segments.push({ kind: 'text', value: text.slice(opening.index, closingIndex + opening.delimiter.close.length) });
+    const source = text.slice(opening.index, closingIndex + opening.delimiter.close.length);
+    if (
+      value.trim().length === 0 ||
+      (opening.delimiter.open === '$' && !isUnambiguousSingleDollarMath(value, text.slice(closingIndex + 1)))
+    ) {
+      segments.push({ kind: 'text', value: source });
     } else {
       segments.push({
         kind: 'math',
         value,
-        source: text.slice(opening.index, closingIndex + opening.delimiter.close.length),
+        source,
         displayMode: opening.delimiter.displayMode,
       });
     }

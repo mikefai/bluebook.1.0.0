@@ -298,6 +298,56 @@ describe('AppShell answer review gating', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /start exam 11/i }));
   });
 
+  it('routes surrogate and delimiter-like attempt IDs and restores the exact review action focus', async () => {
+    const user = userEvent.setup();
+    const exam = validExam(11);
+    const firstQuestion = exam.questions[0]!;
+    const correctResult = scoreAttempt(exam, { [firstQuestion.id]: answerFor(firstQuestion) }, {});
+    const emptyResult = scoreAttempt(exam, {}, {});
+    const attemptIds = [
+      String.fromCharCode(0xd800),
+      String.fromCharCode(0xdc00),
+      '\ufffd',
+      'section:attempt/module',
+      'section-attempt-module',
+      'section%3Aattempt%2Fmodule',
+    ];
+    const attempts: CompletedAttempt[] = attemptIds.map((attemptId, index) => ({
+      attemptId,
+      examId: 11,
+      mode: 'practice',
+      completedAtMs: NOW_MS + attemptIds.length - index,
+      result: index === 0 ? correctResult : emptyResult,
+    }));
+    expect(savePersistedState(localStorage, {
+      version: 1,
+      activeSession: null,
+      completedAttempts: attempts,
+    })).toBe(true);
+    const repository: ExamRepository = {
+      list: () => [{ id: exam.id, title: exam.title, label: 'Saved result fixture', questionCount: exam.questions.length }],
+      get: (id) => id === exam.id ? exam : undefined,
+    };
+    render(<AppShell repository={repository} />);
+
+    const originatingReview = screen.getByRole('button', { name: /review exam 11 attempt 1/i });
+    const reviewButtons = screen.getAllByRole('button', { name: /review exam 11 attempt/i });
+    expect(new Set(reviewButtons.map((button) => button.id)).size).toBe(attemptIds.length);
+    originatingReview.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('heading', { name: 'Exam 11 results' })).toBeVisible();
+    expect(screen.getByText('Reading and Writing: 1 / 54')).toBeVisible();
+    const firstReview = within(screen.getByRole('article', { name: 'Question 1' }));
+    expect(firstReview.getByText(`Correct answer: ${answerFor(firstQuestion)}`)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
+
+    const restoredReview = screen.getByRole('button', { name: /review exam 11 attempt 1/i });
+    expect(document.activeElement).toBe(restoredReview);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /review exam 11 attempt 2/i }));
+  });
+
   it('fails closed when a relevant storage event cannot reverify the durable result', async () => {
     const user = userEvent.setup();
     const exam = validExam(11);

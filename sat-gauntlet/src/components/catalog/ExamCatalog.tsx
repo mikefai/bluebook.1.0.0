@@ -44,7 +44,11 @@ function attemptsByExam(
 }
 
 export function reviewResultButtonId(examId: ExamId, attemptId: string): string {
-  return `review-result-${examId}-${encodeURIComponent(attemptId)}`;
+  let encodedAttemptId = '';
+  for (let index = 0; index < attemptId.length; index += 1) {
+    encodedAttemptId += attemptId.charCodeAt(index).toString(16).padStart(4, '0');
+  }
+  return `review-result-${examId}-${attemptId.length}-${encodedAttemptId}`;
 }
 
 export function ExamCatalog({
