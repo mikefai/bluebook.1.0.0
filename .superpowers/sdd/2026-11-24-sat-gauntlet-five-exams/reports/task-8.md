@@ -46,6 +46,25 @@ No unresolved Task 8 concerns. Browser E2E and visual checks were not run; the p
 - GREEN: `npm run guard:current` — all 19 protected root files unchanged.
 - GREEN: `git diff --check` and `git diff --cached --check` — passed.
 
+## Fix round 4: bounded π-polynomial provenance
+
+- Replaced separate rational/π-multiple metadata with a bounded polynomial in π whose coefficients are reduced exact rationals. Addition, subtraction, multiplication, exact polynomial division, and bounded integer powers retain terms through degree 8; unsupported or over-limit operations drop exact provenance.
+- Radian quadrant handling now recognizes only a proven rational multiple of π. Degree quadrants are likewise checked from an exact rational expression. Numeric radians and unsupported mixed symbolic expressions continue through native `Math` trig without deriving exactness from their floating result.
+- Added regressions for cancellation of rational terms around π/2, reducible π powers, negative and periodic quadrants, and an unsupported `sqrt(2)` mixture that must remain finite and match native trig.
+
+### Red-to-green evidence
+
+- RED: `npm run test:run -- src/components/tools/CalculatorPanel.test.tsx -t "rational-term cancellation|bounded pi powers|unsupported mixed"` — exit 1 at `ef68f5a`; 1 file, 2 tests failed (both exact-pole regressions), 1 unsupported-expression fallback test passed.
+- GREEN: the same focused command — 1 file, 3 tests passed.
+- GREEN: `npm run test:run -- src/components/tools/CalculatorPanel.test.tsx` — 1 file, 15 tests passed.
+- GREEN: `npm run test:run -- src/components/tools` — 4 files, 26 tests passed.
+- GREEN: `npm run test:run` — 18 files, 218 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 38 modules.
+- GREEN: `rg -n 'eval\(|new Function' src` safety scan — no matches under `sat-gauntlet/src`.
+- GREEN: `npm run guard:current` — all 19 protected root files unchanged.
+- GREEN: `git diff --check` — passed.
+
 ## Fix round 3: symbolic radian quadrant precision
 
 - Added regressions for ordinary numeric `sin(1e16)` and `tan(10000000000000002)` matching native `Math` results, plus exact `tan(11 * pi / 2)`, signed `tan(-3 * pi / 2)`, and periodic symbolic expressions. Existing `pi / 2` boundary cases remain covered.

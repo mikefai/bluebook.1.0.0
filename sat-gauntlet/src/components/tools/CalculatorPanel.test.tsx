@@ -121,6 +121,30 @@ describe('evaluateCalculator', () => {
     expectCalculatorValue('sin(-7 * pi / 2)', 1, 'radians');
   });
 
+  it('retains exact pi through rational-term cancellation around a quadrant', () => {
+    expectCalculatorError('tan(pi / 2 + 1 - 1)', 'radians');
+    expectCalculatorError('tan(pi / 2 + 7 / 3 - 7 / 3)', 'radians');
+  });
+
+  it('reduces bounded pi powers and preserves signed periodic quadrants', () => {
+    expectCalculatorError('tan(pi^2 / (2 * pi))', 'radians');
+    expectCalculatorError('tan(-pi^2 / (2 * pi))', 'radians');
+    expectCalculatorError('tan(5 * pi^3 / (2 * pi^2))', 'radians');
+    expectCalculatorValue('sin(3 * pi^3 / (2 * pi^2))', -1, 'radians');
+  });
+
+  it('drops unsupported mixed symbolic provenance and uses native numeric trig', () => {
+    const expression = 'tan(pi / 2 + sqrt(2) - sqrt(2))';
+    const expected = Math.tan(Math.PI / 2 + Math.sqrt(2) - Math.sqrt(2));
+    const result = evaluateCalculator(expression, 'radians');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value).toBe(expected);
+      expect(Number.isFinite(result.value)).toBe(true);
+    }
+  });
+
   it('treats script-like input as invalid data without running it', () => {
     Reflect.deleteProperty(globalThis, PROBE_KEY);
     const expression = `globalThis.${PROBE_KEY} = 31`;

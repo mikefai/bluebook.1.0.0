@@ -12,13 +12,15 @@ interface ExactRational {
   readonly denominator: bigint;
 }
 
+type ExactPiPolynomial = readonly ExactRational[];
+
 interface ExpressionValue {
   readonly value: number;
-  readonly rational: ExactRational | null;
-  readonly piMultiple: ExactRational | null;
+  readonly exact: ExactPiPolynomial | null;
 }
 
 const MAX_EXACT_INTEGER = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_EXACT_PI_DEGREE = 8;
 
 function greatestCommonDivisor(left: bigint, right: bigint): bigint {
   let a = left < 0n ? -left : left;
@@ -103,17 +105,145 @@ function powerRational(base: ExactRational, exponent: ExactRational): ExactRatio
     : exactRational(numerator, denominator);
 }
 
-function powerExpressionValues(base: ExpressionValue, exponent: ExpressionValue): ExpressionValue {
-  let rational: ExactRational | null = null;
-  let piMultiple: ExactRational | null = null;
-  if (exponent.rational) {
-    if (base.rational) rational = powerRational(base.rational, exponent.rational);
-    else if (base.piMultiple && exponent.rational.denominator === 1n) {
-      if (exponent.rational.numerator === 0n) rational = EXACT_ONE;
-      else if (exponent.rational.numerator === 1n) piMultiple = base.piMultiple;
+function normalizePiPolynomial(coefficients: readonly ExactRational[]): ExactPiPolynomial | null {
+  let lastNonzero = coefficients.length - 1;
+  while (lastNonzero > 0 && coefficients[lastNonzero]?.numerator === 0n) lastNonzero -= 1;
+  if (lastNonzero > MAX_EXACT_PI_DEGREE) return null;
+  return coefficients.slice(0, Math.max(1, lastNonzero + 1));
+}
+
+function constantPiPolynomial(value: ExactRational): ExactPiPolynomial {
+  return [value];
+}
+
+function isZeroRational(value: ExactRational): boolean {
+  return value.numerator === 0n;
+}
+
+function isZeroPiPolynomial(value: ExactPiPolynomial): boolean {
+  return value.every(isZeroRational);
+}
+
+function addPiPolynomials(
+  left: ExactPiPolynomial,
+  right: ExactPiPolynomial,
+  subtract = false,
+): ExactPiPolynomial | null {
+  const coefficients: ExactRational[] = [];
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index += 1) {
+    const rightCoefficient = right[index] ?? EXACT_ZERO;
+    const signedRight = subtract ? negateRational(rightCoefficient) : rightCoefficient;
+    const coefficient = addRationals(left[index] ?? EXACT_ZERO, signedRight);
+    if (!coefficient) return null;
+    coefficients.push(coefficient);
+  }
+  return normalizePiPolynomial(coefficients);
+}
+
+function multiplyPiPolynomials(
+  left: ExactPiPolynomial,
+  right: ExactPiPolynomial,
+): ExactPiPolynomial | null {
+  const coefficients = Array.from(
+    { length: left.length + right.length - 1 },
+    () => EXACT_ZERO,
+  );
+  for (let leftIndex = 0; leftIndex < left.length; leftIndex += 1) {
+    for (let rightIndex = 0; rightIndex < right.length; rightIndex += 1) {
+      const product = multiplyRationals(left[leftIndex]!, right[rightIndex]!);
+      if (!product) return null;
+      const index = leftIndex + rightIndex;
+      const coefficient = addRationals(coefficients[index]!, product);
+      if (!coefficient) return null;
+      coefficients[index] = coefficient;
     }
   }
-  return { value: Math.pow(base.value, exponent.value), rational, piMultiple };
+  return normalizePiPolynomial(coefficients);
+}
+
+function dividePiPolynomials(
+  dividend: ExactPiPolynomial,
+  divisor: ExactPiPolynomial,
+): ExactPiPolynomial | null {
+  if (isZeroPiPolynomial(divisor)) return null;
+  const remainder = [...dividend];
+  const divisorDegree = divisor.length - 1;
+  const quotient = Array.from(
+    { length: Math.max(1, dividend.length - divisor.length + 1) },
+    () => EXACT_ZERO,
+  );
+
+  let remainderDegree = remainder.length - 1;
+  while (remainderDegree >= divisorDegree && !isZeroPiPolynomial(remainder)) {
+    const offset = remainderDegree - divisorDegree;
+    const factor = divideRationals(remainder[remainderDegree]!, divisor[divisorDegree]!);
+    if (!factor) return null;
+    const quotientCoefficient = addRationals(quotient[offset]!, factor);
+    if (!quotientCoefficient) return null;
+    quotient[offset] = quotientCoefficient;
+
+    for (let index = 0; index <= divisorDegree; index += 1) {
+      const product = multiplyRationals(factor, divisor[index]!);
+      if (!product) return null;
+      const difference = addRationals(remainder[offset + index]!, negateRational(product));
+      if (!difference) return null;
+      remainder[offset + index] = difference;
+    }
+
+    while (remainderDegree > 0 && isZeroRational(remainder[remainderDegree]!)) {
+      remainderDegree -= 1;
+    }
+  }
+
+  if (!isZeroPiPolynomial(remainder)) return null;
+  return normalizePiPolynomial(quotient);
+}
+
+function rationalFromPiPolynomial(value: ExactPiPolynomial): ExactRational | null {
+  return value.length === 1 ? value[0]! : null;
+}
+
+function powerPiPolynomial(
+  base: ExactPiPolynomial,
+  exponent: ExactRational,
+): ExactPiPolynomial | null {
+  if (exponent.denominator !== 1n || exponent.numerator < -32n || exponent.numerator > 32n) return null;
+  if (exponent.numerator === 0n) return constantPiPolynomial(EXACT_ONE);
+
+  if (exponent.numerator < 0n) {
+    const rationalBase = rationalFromPiPolynomial(base);
+    const rationalPower = rationalBase && powerRational(rationalBase, exponent);
+    return rationalPower ? constantPiPolynomial(rationalPower) : null;
+  }
+
+  let result = constantPiPolynomial(EXACT_ONE);
+  let factor: ExactPiPolynomial | null = base;
+  let remaining = exponent.numerator;
+  while (remaining > 0n) {
+    if (remaining % 2n === 1n) {
+      if (!factor) return null;
+      const product = multiplyPiPolynomials(result, factor);
+      if (!product) return null;
+      result = product;
+    }
+    remaining /= 2n;
+    if (remaining > 0n) {
+      factor = factor ? multiplyPiPolynomials(factor, factor) : null;
+      if (!factor) return null;
+    }
+  }
+  return result;
+}
+
+function powerExpressionValues(base: ExpressionValue, exponent: ExpressionValue): ExpressionValue {
+  const rationalExponent = exponent.exact ? rationalFromPiPolynomial(exponent.exact) : null;
+  return {
+    value: Math.pow(base.value, exponent.value),
+    exact: base.exact && rationalExponent
+      ? powerPiPolynomial(base.exact, rationalExponent)
+      : null,
+  };
 }
 
 function integerSquareRoot(value: bigint): bigint {
@@ -141,60 +271,37 @@ function addExpressionValues(
   right: ExpressionValue,
   subtract: boolean,
 ): ExpressionValue {
-  const signedRightRational = right.rational && subtract ? negateRational(right.rational) : right.rational;
-  const signedRightPi = right.piMultiple && subtract ? negateRational(right.piMultiple) : right.piMultiple;
-  let piMultiple: ExactRational | null = null;
-  if (left.piMultiple && signedRightPi) piMultiple = addRationals(left.piMultiple, signedRightPi);
-  else if (left.piMultiple && right.rational?.numerator === 0n) piMultiple = left.piMultiple;
-  else if (signedRightPi && left.rational?.numerator === 0n) piMultiple = signedRightPi;
-
   return {
     value: subtract ? left.value - right.value : left.value + right.value,
-    rational: left.rational && signedRightRational
-      ? addRationals(left.rational, signedRightRational)
-      : null,
-    piMultiple,
+    exact: left.exact && right.exact ? addPiPolynomials(left.exact, right.exact, subtract) : null,
   };
 }
 
 function multiplyExpressionValues(left: ExpressionValue, right: ExpressionValue): ExpressionValue {
-  let piMultiple: ExactRational | null = null;
-  if (left.piMultiple && right.rational) piMultiple = multiplyRationals(left.piMultiple, right.rational);
-  else if (right.piMultiple && left.rational) piMultiple = multiplyRationals(right.piMultiple, left.rational);
-
   return {
     value: left.value * right.value,
-    rational: left.rational && right.rational
-      ? multiplyRationals(left.rational, right.rational)
-      : null,
-    piMultiple,
+    exact: left.exact && right.exact ? multiplyPiPolynomials(left.exact, right.exact) : null,
   };
 }
 
 function divideExpressionValues(left: ExpressionValue, right: ExpressionValue): ExpressionValue {
-  let piMultiple: ExactRational | null = null;
-  if (left.piMultiple && right.rational) piMultiple = divideRationals(left.piMultiple, right.rational);
   return {
     value: left.value / right.value,
-    rational: left.rational && right.rational
-      ? divideRationals(left.rational, right.rational)
-      : left.piMultiple && right.piMultiple
-        ? divideRationals(left.piMultiple, right.piMultiple)
-        : null,
-    piMultiple,
+    exact: left.exact && right.exact ? dividePiPolynomials(left.exact, right.exact) : null,
   };
 }
 
 function negateExpressionValue(value: ExpressionValue): ExpressionValue {
   return {
     value: -value.value,
-    rational: value.rational ? negateRational(value.rational) : null,
-    piMultiple: value.piMultiple ? negateRational(value.piMultiple) : null,
+    exact: value.exact
+      ? value.exact.map((coefficient) => negateRational(coefficient))
+      : null,
   };
 }
 
-function numberExpressionValue(value: number, rational: ExactRational | null = null): ExpressionValue {
-  return { value, rational, piMultiple: null };
+function numberExpressionValue(value: number, exact: ExactPiPolynomial | null = null): ExpressionValue {
+  return { value, exact };
 }
 
 type Token =
@@ -221,7 +328,24 @@ function exactQuadrantValue(name: TrigFunction, quadrant: number | bigint): numb
 
 function exactTrigValue(name: TrigFunction, quadrant: number | bigint): ExpressionValue {
   const value = exactQuadrantValue(name, quadrant);
-  return numberExpressionValue(value, exactRational(BigInt(value)));
+  return numberExpressionValue(value, constantPiPolynomial(exactRational(BigInt(value))!));
+}
+
+function exactDegreeQuadrant(angle: ExactPiPolynomial): bigint | null {
+  const degrees = rationalFromPiPolynomial(angle);
+  if (!degrees) return null;
+  const quadrantDenominator = degrees.denominator * 90n;
+  return degrees.numerator % quadrantDenominator === 0n
+    ? degrees.numerator / quadrantDenominator
+    : null;
+}
+
+function exactPiCoefficient(angle: ExactPiPolynomial): ExactRational | null {
+  if (!isZeroRational(angle[0]!)) return null;
+  for (let degree = 2; degree < angle.length; degree += 1) {
+    if (!isZeroRational(angle[degree]!)) return null;
+  }
+  return angle[1] ?? EXACT_ZERO;
 }
 
 function calculateTrig(
@@ -231,15 +355,16 @@ function calculateTrig(
 ): ExpressionValue {
   let radians: number;
   if (angleMode === 'degrees') {
+    const exactQuadrant = angle.exact ? exactDegreeQuadrant(angle.exact) : null;
+    if (exactQuadrant !== null) return exactTrigValue(name, exactQuadrant);
     const normalizedDegrees = angle.value % 360;
-    const quadrant = normalizedDegrees / 90;
-    if (Number.isInteger(quadrant)) return exactTrigValue(name, quadrant);
     radians = normalizedDegrees * Math.PI / 180;
   } else {
-    if (angle.piMultiple) {
-      const quarterTurnsNumerator = angle.piMultiple.numerator * 2n;
-      if (quarterTurnsNumerator % angle.piMultiple.denominator === 0n) {
-        return exactTrigValue(name, quarterTurnsNumerator / angle.piMultiple.denominator);
+    const coefficient = angle.exact ? exactPiCoefficient(angle.exact) : null;
+    if (coefficient) {
+      const quarterTurnsNumerator = coefficient.numerator * 2n;
+      if (quarterTurnsNumerator % coefficient.denominator === 0n) {
+        return exactTrigValue(name, quarterTurnsNumerator / coefficient.denominator);
       }
     }
     radians = angle.value;
@@ -379,7 +504,12 @@ class ExpressionParser {
   private parsePrimary(): ExpressionValue {
     const token = this.take();
     if (!token) throw new Error('Expected a number, constant, or parenthesized expression.');
-    if (token.kind === 'number') return numberExpressionValue(token.value, token.rational);
+    if (token.kind === 'number') {
+      return numberExpressionValue(
+        token.value,
+        token.rational ? constantPiPolynomial(token.rational) : null,
+      );
+    }
     if (token.kind === 'parenthesis' && token.value === '(') {
       this.enterNesting();
       const value = this.parseAdditive();
@@ -392,7 +522,7 @@ class ExpressionParser {
   }
 
   private parseIdentifier(name: string): ExpressionValue {
-    if (name === 'pi') return { value: Math.PI, rational: null, piMultiple: EXACT_ONE };
+    if (name === 'pi') return { value: Math.PI, exact: [EXACT_ZERO, EXACT_ONE] };
     if (name === 'e') return numberExpressionValue(Math.E);
     if (!['sqrt', 'sin', 'cos', 'tan'].includes(name)) throw new Error(`Unknown function or constant “${name}”.`);
     if (!this.acceptParenthesis('(')) throw new Error(`Function “${name}” needs parentheses.`);
@@ -404,9 +534,11 @@ class ExpressionParser {
 
     if (name === 'sqrt') {
       if (argument.value < 0) throw new Error('Square roots require a nonnegative value.');
+      const rationalArgument = argument.exact ? rationalFromPiPolynomial(argument.exact) : null;
+      const exactRoot = rationalArgument ? squareRootRational(rationalArgument) : null;
       return this.requireFiniteExpression(numberExpressionValue(
         Math.sqrt(argument.value),
-        argument.rational ? squareRootRational(argument.rational) : null,
+        exactRoot ? constantPiPolynomial(exactRoot) : null,
       ));
     }
 
