@@ -46,6 +46,23 @@ No unresolved Task 8 concerns. Browser E2E and visual checks were not run; the p
 - GREEN: `npm run guard:current` — all 19 protected root files unchanged.
 - GREEN: `git diff --check` and `git diff --cached --check` — passed.
 
+## Fix round 5: numeric degree quadrant fallback
+
+- Added regressions for `tan(81^0.5*10)` and `1/cos(81^0.5*10)` in degree mode, where exact metadata is unavailable, plus a nearby finite degree value. Added a radian control asserting the same numeric expression continues to match native `Math` results instead of gaining symbolic quadrant status.
+- Degree mode now restores the numeric quadrant check only when symbolic metadata is unavailable. Exact rational degree checking still takes precedence, signed `% 360` behavior remains unchanged, and radian quadrant recognition remains limited to proven multiples of π.
+
+### Red-to-green evidence
+
+- RED: `npm run test:run -- src/components/tools/CalculatorPanel.test.tsx -t "numeric degree quadrants|numeric values"` — exit 1; the new degree regression failed because `tan(81^0.5*10)` returned a finite value, while the radian numeric control passed.
+- GREEN: `npm run test:run -- src/components/tools/CalculatorPanel.test.tsx` — 1 file, 17 tests passed.
+- GREEN: `npm run test:run -- src/components/tools` — 4 files, 28 tests passed.
+- GREEN: `npm run test:run` — 18 files, 220 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 38 modules.
+- GREEN: `rg -n 'eval\(|new Function' src` — no matches under `sat-gauntlet/src`.
+- GREEN: `npm run guard:current` — all 19 protected root files unchanged.
+- GREEN: `git diff --check` — passed.
+
 ## Fix round 4: bounded π-polynomial provenance
 
 - Replaced separate rational/π-multiple metadata with a bounded polynomial in π whose coefficients are reduced exact rationals. Addition, subtraction, multiplication, exact polynomial division, and bounded integer powers retain terms through degree 8; unsupported or over-limit operations drop exact provenance.

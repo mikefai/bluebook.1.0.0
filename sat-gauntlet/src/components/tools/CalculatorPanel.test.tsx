@@ -66,6 +66,15 @@ describe('evaluateCalculator', () => {
     }
   });
 
+  it('recognizes numeric degree quadrants when exact metadata is unavailable', () => {
+    expectCalculatorError('tan(81^0.5*10)');
+    expectCalculatorError('1/cos(81^0.5*10)');
+
+    const nearby = evaluateCalculator('tan(89.99999999999)');
+    expect(nearby.ok).toBe(true);
+    if (nearby.ok) expect(Number.isFinite(nearby.value)).toBe(true);
+  });
+
   it('recognizes exact radian poles and distinguishes nearby representable radians', () => {
     expectCalculatorError('1 / cos(pi / 2)', 'radians');
     expectCalculatorError('tan(5 * pi / 2)', 'radians');
@@ -112,6 +121,14 @@ describe('evaluateCalculator', () => {
     const result = evaluateCalculator(`${name}(${angle})`, 'radians');
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value).toBe(Math[name](angle));
+  });
+
+  it('does not infer exact radian quadrants from numeric values', () => {
+    const tangent = evaluateCalculator('tan(81^0.5*10)', 'radians');
+    const reciprocalCosine = evaluateCalculator('1/cos(81^0.5*10)', 'radians');
+
+    expect(tangent).toEqual({ ok: true, value: Math.tan(90) });
+    expect(reciprocalCosine).toEqual({ ok: true, value: 1 / Math.cos(90) });
   });
 
   it('recognizes exact signed and periodic symbolic multiples of pi over two', () => {

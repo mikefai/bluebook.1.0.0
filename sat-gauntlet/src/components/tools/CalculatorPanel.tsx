@@ -358,6 +358,9 @@ function calculateTrig(
     const exactQuadrant = angle.exact ? exactDegreeQuadrant(angle.exact) : null;
     if (exactQuadrant !== null) return exactTrigValue(name, exactQuadrant);
     const normalizedDegrees = angle.value % 360;
+    if (angle.exact === null && normalizedDegrees % 90 === 0) {
+      return exactTrigValue(name, normalizedDegrees / 90);
+    }
     radians = normalizedDegrees * Math.PI / 180;
   } else {
     const coefficient = angle.exact ? exactPiCoefficient(angle.exact) : null;
