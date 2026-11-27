@@ -77,3 +77,19 @@ The deferred minor SPR `inputMode` finding remains out of scope for this round a
 - GREEN: `git diff --check` — passed.
 
 The deferred minor SPR `inputMode` finding remains out of scope for this round as requested.
+
+## Fix round 4: monotonic lifecycle checkpoints and failed recovery writes
+
+- Updated the runner's synchronous session baseline after every lifecycle or catalog-return checkpoint. A pagehide followed immediately by `visibilitychange(hidden)` now reads the revision just checkpointed instead of the prior render's session.
+- Made checkpoint storage reject a lower revision when the stored checkpoint has the same attempt ID and durable base. Checkpoints for another attempt or durable base are unaffected.
+- When a validated checkpoint matches the durable raw snapshot and attempt but its localStorage write fails, AppShell now adopts its session in memory and retains it as an `UnsavedSnapshot` against the checkpoint's exact durable base. The sessionStorage checkpoint stays available for retry; Resume and a later answer/flag/navigation mutation can then save the recovered answers and pacing.
+- RED against `ac37b1c`: `npm run test:run -- src/components/runner/ExamRunner.test.tsx -t "recovers nine seconds after pagehide|resumes an unsaved recovered checkpoint"` — 2 failed, 37 skipped. The immediate hidden event replaced the 9-second snapshot with one lacking elapsed time; failed recovery resumed answer A instead of checkpoint answer B.
+- RED against `ac37b1c`: `npm run test:run -- src/storage/runnerExitCheckpoint.test.ts -t "lower revision overwrite"` — 1 failed, 3 skipped. The lower-revision write replaced the higher checkpoint.
+- GREEN: `npm run test:run -- src/components/runner src/session src/storage src/components/catalog src/App.test.tsx` — 9 files, 113 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 34 modules.
+- GREEN: `npm run test:run` — 14 files, 190 tests passed.
+- GREEN: `npm run guard:current` — all 19 protected files unchanged.
+- GREEN: `git diff --check` — passed.
+
+The deferred minor SPR `inputMode` finding remains out of scope for this round. No other Task 7 concerns remain.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSession } from '../session/sessionReducer';
+import { createSession, sessionReducer } from '../session/sessionReducer';
 import {
   RUNNER_EXIT_CHECKPOINT_KEY,
   createRunnerExitCheckpoint,
@@ -70,5 +70,23 @@ describe('runner exit checkpoint', () => {
     expect(readRunnerExitCheckpoint(denied)).toEqual({ status: 'unavailable' });
     expect(writeRunnerExitCheckpoint(denied, value)).toBe(false);
     expect(removeRunnerExitCheckpoint(denied)).toBe(false);
+  });
+
+  it('does not let a lower revision overwrite a checkpoint for the same attempt and durable base', () => {
+    const storage = new CheckpointStorage();
+    const lower = checkpoint();
+    const higherSession = sessionReducer(lower.session, {
+      type: 'ADD_QUESTION_TIME',
+      stage: 'rw-m1',
+      questionId: 'sat11-rw-m1-01',
+      elapsedSeconds: 9,
+    });
+    const higher = createRunnerExitCheckpoint(higherSession, lower.baseRaw);
+    expect(higher).not.toBeNull();
+    if (higher === null) throw new Error('Expected a valid higher-revision checkpoint');
+
+    expect(writeRunnerExitCheckpoint(storage, higher)).toBe(true);
+    expect(writeRunnerExitCheckpoint(storage, lower)).toBe(false);
+    expect(readRunnerExitCheckpoint(storage)).toEqual({ status: 'valid', checkpoint: higher });
   });
 });

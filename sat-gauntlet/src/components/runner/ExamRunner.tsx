@@ -172,6 +172,7 @@ export function ExamRunner({
       const checkpointSession = saved?.session ?? sourceSession;
       if (saved) dispatch(saved.action);
       checkpointSessionRef.current = checkpointSession;
+      currentSessionRef.current = checkpointSession;
       onExitCheckpointRef.current(checkpointSession);
       if (saved) void onPersistRef.current(checkpointSession);
     };
@@ -357,6 +358,7 @@ export function ExamRunner({
       });
     }
     checkpointSessionRef.current = nextSession;
+    currentSessionRef.current = nextSession;
     onExitCheckpointRef.current(nextSession);
     if (nextSession.stage === 'complete') {
       void onComplete(scoreAttempt(exam, nextSession.answers, nextSession.secondsByQuestion), nextSession);

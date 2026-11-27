@@ -231,7 +231,9 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         return { status: 'conflict' as const, latest };
       }
       const next: PersistedState = { ...latest.state, activeSession: checkpoint.session };
-      if (!savePersistedState(latest.storage, next)) return { status: 'failed' as const };
+      if (!savePersistedState(latest.storage, next)) {
+        return { status: 'failed' as const, next, baseRaw: latest.raw };
+      }
       return { status: 'saved' as const, next };
     }).then((result) => {
       if (result.status === 'saved') {
@@ -241,6 +243,11 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         persistedRef.current = result.next;
         setPersisted(result.next);
         removeRunnerExitCheckpoint(checkpointStorage);
+      } else if (result.status === 'failed') {
+        durableRawRef.current = result.baseRaw;
+        unsavedStateRef.current = { state: result.next, baseRaw: result.baseRaw };
+        persistedRef.current = result.next;
+        setPersisted(result.next);
       } else if (result.status === 'conflict') {
         adoptRead(result.latest);
       }

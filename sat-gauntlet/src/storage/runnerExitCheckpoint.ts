@@ -93,6 +93,13 @@ export function writeRunnerExitCheckpoint(storage: Storage, checkpoint: RunnerEx
     const serialized = JSON.stringify(checkpoint);
     const validated = parseRunnerExitCheckpoint(serialized);
     if (validated === null) return false;
+    const current = parseRunnerExitCheckpoint(storage.getItem(RUNNER_EXIT_CHECKPOINT_KEY));
+    if (
+      current !== null &&
+      current.attemptId === validated.attemptId &&
+      current.baseRaw === validated.baseRaw &&
+      current.revision > validated.revision
+    ) return false;
     storage.setItem(RUNNER_EXIT_CHECKPOINT_KEY, JSON.stringify(validated));
     return true;
   } catch {

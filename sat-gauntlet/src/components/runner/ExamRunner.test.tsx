@@ -11,6 +11,11 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../../storage/attemptStore';
+import {
+  createRunnerExitCheckpoint,
+  readRunnerExitCheckpoint,
+  writeRunnerExitCheckpoint,
+} from '../../storage/runnerExitCheckpoint';
 import { validExam, validMathQuestion, validQuestion, validSprQuestion } from '../../test/fixtures';
 import { ExamRunner } from './ExamRunner';
 
@@ -1151,6 +1156,110 @@ describe('ExamRunner', () => {
     } finally {
       locks.discard();
       locks.restore();
+    }
+  });
+
+  it('recovers nine seconds after pagehide and hidden events fire before React renders', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const { repository } = repositoryFor(examWith(first, second));
+    let currentTime = NOW_MS;
+    vi.spyOn(Date, 'now').mockImplementation(() => currentTime);
+    const firstMount = render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /start exam 11/i }));
+    await user.click(screen.getByRole('button', { name: /practice/i }));
+    await screen.findByRole('region', { name: /exam runner/i });
+    const durableBase = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    const checkpointKey = 'SAT_GAUNTLET_RUNNER_EXIT_CHECKPOINT_V1';
+    const locks = installHeldNativeLikeLocks();
+    const previousVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+
+    try {
+      currentTime += 9_000;
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      const checkpoint = readRunnerExitCheckpoint(sessionStorage);
+      expect(checkpoint.status).toBe('valid');
+      if (checkpoint.status !== 'valid') throw new Error('Expected a valid page-exit checkpoint');
+      expect(checkpoint.checkpoint.session.secondsByQuestion[first.id]).toBe(9);
+
+      firstMount.unmount();
+      locks.discard();
+      locks.restore();
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(durableBase);
+
+      render(<AppShell repository={repository} />);
+      await waitFor(() => expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(9));
+      expect(sessionStorage.getItem(checkpointKey)).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+      currentTime += 1_000;
+      await user.click(screen.getByRole('button', { name: /next question/i }));
+      await waitFor(() => expect(loadPersistedState(localStorage).activeSession?.secondsByQuestion[first.id]).toBe(10));
+    } finally {
+      if (previousVisibility) Object.defineProperty(document, 'visibilityState', previousVisibility);
+      else Reflect.deleteProperty(document, 'visibilityState');
+      locks.discard();
+      locks.restore();
+    }
+  });
+
+  it('resumes an unsaved recovered checkpoint and persists it with a later flag after writes recover', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const { repository } = repositoryFor(examWith(first));
+    const initial = createSession(11, 'practice', NOW_MS);
+    const durableSession = sessionReducer(initial, {
+      type: 'SET_ANSWER', stage: 'rw-m1', questionId: first.id, answer: 'A',
+    });
+    const durableState = { version: 1 as const, activeSession: durableSession, completedAttempts: [] };
+    expect(savePersistedState(localStorage, durableState)).toBe(true);
+    const baseRaw = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+    if (baseRaw === null) throw new Error('Expected a durable base snapshot');
+
+    let recoveredSession = sessionReducer(durableSession, {
+      type: 'SET_ANSWER', stage: 'rw-m1', questionId: first.id, answer: 'B',
+    });
+    recoveredSession = sessionReducer(recoveredSession, {
+      type: 'ADD_QUESTION_TIME', stage: 'rw-m1', questionId: first.id, elapsedSeconds: 9,
+    });
+    const checkpoint = createRunnerExitCheckpoint(recoveredSession, baseRaw);
+    if (checkpoint === null) throw new Error('Expected to create a valid checkpoint');
+    expect(writeRunnerExitCheckpoint(sessionStorage, checkpoint)).toBe(true);
+
+    const nativeSetItem = Storage.prototype.setItem;
+    let denyRecoveryWrite = true;
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (denyRecoveryWrite && this === localStorage && key === GAUNTLET_STORAGE_KEY) {
+        throw new DOMException('Temporary write failure', 'SecurityError');
+      }
+      nativeSetItem.call(this, key, value);
+    });
+
+    render(<AppShell repository={repository} />);
+    try {
+      await waitFor(() => expect(setItem).toHaveBeenCalledWith(GAUNTLET_STORAGE_KEY, expect.any(String)));
+      expect(localStorage.getItem(GAUNTLET_STORAGE_KEY)).toBe(baseRaw);
+      expect(readRunnerExitCheckpoint(sessionStorage)).toMatchObject({ status: 'valid', checkpoint });
+
+      denyRecoveryWrite = false;
+      await user.click(screen.getByRole('button', { name: /resume exam 11/i }));
+      expect(screen.getByRole('radio', { name: /option b/i })).toHaveAttribute('aria-checked', 'true');
+      await user.click(screen.getByRole('button', { name: /mark for review/i }));
+
+      await waitFor(() => expect(loadPersistedState(localStorage).activeSession).toMatchObject({
+        answers: { [first.id]: 'B' },
+        secondsByQuestion: { [first.id]: 9 },
+        flaggedQuestionIds: [first.id],
+      }));
+    } finally {
+      denyRecoveryWrite = false;
+      setItem.mockRestore();
     }
   });
 
