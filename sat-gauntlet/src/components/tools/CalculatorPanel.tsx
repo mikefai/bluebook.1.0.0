@@ -30,16 +30,17 @@ function exactQuadrantValue(name: TrigFunction, quadrant: number): number {
 function calculateTrig(name: TrigFunction, angle: number, angleMode: CalculatorAngleMode): number {
   let radians: number;
   if (angleMode === 'degrees') {
-    const normalizedDegrees = ((angle % 360) + 360) % 360;
+    const normalizedDegrees = angle % 360;
     const quadrant = normalizedDegrees / 90;
     if (Number.isInteger(quadrant)) return exactQuadrantValue(name, quadrant);
     radians = normalizedDegrees * Math.PI / 180;
   } else {
-    const normalizedRadians = angle % (2 * Math.PI);
     const quarterTurn = Math.PI / 2;
-    const quadrant = Math.round(normalizedRadians / quarterTurn);
-    if (normalizedRadians === quadrant * quarterTurn) return exactQuadrantValue(name, quadrant);
-    radians = normalizedRadians;
+    const quadrant = angle / quarterTurn;
+    if (Number.isSafeInteger(quadrant) && angle === quadrant * quarterTurn) {
+      return exactQuadrantValue(name, quadrant);
+    }
+    radians = angle;
   }
 
   if (name === 'sin') return Math.sin(radians);

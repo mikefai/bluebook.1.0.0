@@ -78,6 +78,33 @@ describe('evaluateCalculator', () => {
     }
   });
 
+  it('preserves signed degree remainders for tiny and exact negative angles', () => {
+    expectCalculatorValue('sin(-90)', -1);
+    expectCalculatorError('tan(-90)');
+
+    const tinyPositive = evaluateCalculator('1 / sin(1e-14)');
+    const tinyNegative = evaluateCalculator('1 / sin(-1e-14)');
+    expect(tinyPositive.ok).toBe(true);
+    expect(tinyNegative.ok).toBe(true);
+    if (tinyPositive.ok && tinyNegative.ok) {
+      const expectedMagnitude = 1 / Math.sin(1e-14 * Math.PI / 180);
+      expect(Math.abs(tinyPositive.value - expectedMagnitude)).toBeLessThan(expectedMagnitude * 1e-14);
+      expect(Math.abs(tinyNegative.value + expectedMagnitude)).toBeLessThan(expectedMagnitude * 1e-14);
+    }
+  });
+
+  it('returns exact radian quadrant values while preserving native reduction for huge inputs', () => {
+    expectCalculatorValue('sin(pi / 2)', 1, 'radians');
+    expectCalculatorValue('cos(pi)', -1, 'radians');
+    expectCalculatorValue('sin(3 * pi / 2)', -1, 'radians');
+
+    for (const name of ['sin', 'cos', 'tan'] as const) {
+      const result = evaluateCalculator(`${name}(1e20)`, 'radians');
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value).toBe(Math[name](1e20));
+    }
+  });
+
   it('treats script-like input as invalid data without running it', () => {
     Reflect.deleteProperty(globalThis, PROBE_KEY);
     const expression = `globalThis.${PROBE_KEY} = 31`;

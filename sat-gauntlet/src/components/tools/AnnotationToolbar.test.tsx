@@ -201,19 +201,35 @@ describe('AnnotationToolbar', () => {
     ]);
   });
 
-  it('lets keyboard users select and apply passage text with Shift and arrow keys', async () => {
+  it('lets keyboard users apply two highlights without pointer input', async () => {
     const user = userEvent.setup();
     const { container } = render(<AnnotationHarness />);
     const passage = container.querySelector('.annotation-passage') as HTMLElement;
-    passage.focus();
-
-    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
     const highlightButton = screen.getByRole('button', { name: /highlight selection/i });
+
+    await user.tab();
+    expect(passage).toHaveFocus();
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
     expect(highlightButton).toBeEnabled();
-    await user.click(highlightButton);
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(highlightButton).toHaveFocus();
+    await user.keyboard('{Enter}');
 
     expect(JSON.parse(screen.getByTestId('serialized-highlights').textContent ?? '[]')).toEqual([
       { start: 0, end: 1, text: 'T' },
+    ]);
+    expect(passage).toHaveFocus();
+
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(document.getSelection()?.toString()).toBe('h');
+    expect(highlightButton).toBeEnabled();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(highlightButton).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(JSON.parse(screen.getByTestId('serialized-highlights').textContent ?? '[]')).toEqual([
+      { start: 0, end: 1, text: 'T' },
+      { start: 1, end: 2, text: 'h' },
     ]);
   });
 

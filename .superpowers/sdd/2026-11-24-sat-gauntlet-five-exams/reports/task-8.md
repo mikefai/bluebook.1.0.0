@@ -45,3 +45,20 @@ No unresolved Task 8 concerns. Browser E2E and visual checks were not run; the p
 - GREEN: `rg -n 'eval\(|new Function' src` safety scan — no matches under `sat-gauntlet/src`.
 - GREEN: `npm run guard:current` — all 19 protected root files unchanged.
 - GREEN: `git diff --check` and `git diff --cached --check` — passed.
+
+## Fix round 2: repeated keyboard highlighting and trigonometric precision
+
+- Added a no-pointer keyboard workflow test that applies two separate highlights with Tab, Shift+Arrow, Shift+Tab, and Enter. The Highlight control now sits immediately before the passage in tab order. After applying a range, focus returns to the passage and the stored text offset remains the keyboard cursor, so a second selection can proceed from that point.
+- Added calculator tests for signed tiny degree inputs (`1 / sin(1e-14)` and its negative), exact negative degree quadrants, exact radian quadrant values, and direct native trig results for `sin`, `cos`, and `tan` at `1e20` radians. Degree mode now uses signed `% 360` without adding 360, avoiding cancellation near zero. Radian mode recognizes exact quadrant inputs separately and sends every other input directly to the native trig functions.
+
+### Red-to-green evidence
+
+- RED: `npm run test:run -- src/components/tools/AnnotationToolbar.test.tsx src/components/tools/CalculatorPanel.test.tsx -t "two highlights|signed degree remainders|exact radian quadrant values"` — exit 1; 2 files, 3 tests failed. The keyboard case focused Clear highlights after the first range, tiny degree inputs became division-by-zero, and `sin(1e20)` differed from the native result.
+- The keyboard regression remained RED after moving the controls alone; the follow-up failure exposed the caret offset reset after applying the first range. Restoring focus to the passage and retaining the stored selection offset made the complete two-highlight workflow pass.
+- GREEN: `npm run test:run -- src/components/tools` — 4 files, 20 tests passed.
+- GREEN: `npm run test:run` — 18 files, 212 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 38 modules.
+- GREEN: `rg -n 'eval\(|new Function' src` safety scan — no matches under `sat-gauntlet/src`.
+- GREEN: `npm run guard:current` — all 19 protected root files unchanged.
+- GREEN: `git diff --check` and `git diff --cached --check` — passed.

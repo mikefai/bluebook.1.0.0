@@ -143,16 +143,6 @@ export function AnnotationToolbar({
         }
       }
     } else if (current.kind === 'outside' || !toolbarActivationRef.current) {
-      const nativeSelection = document.getSelection();
-      if (
-        current.kind === 'collapsed' &&
-        root &&
-        nativeSelection?.focusNode &&
-        (nativeSelection.focusNode === root || root.contains(nativeSelection.focusNode))
-      ) {
-        const focus = offsetAtBoundary(root, nativeSelection.focusNode, nativeSelection.focusOffset);
-        if (focus !== null) keyboardCursorRef.current = focus;
-      }
       keyboardAnchorRef.current = null;
       clearSelection();
     }
@@ -201,6 +191,7 @@ export function AnnotationToolbar({
     ]);
     clearSelection();
     document.getSelection()?.removeAllRanges();
+    passageRef.current?.focus();
   };
 
   const removeHighlight = (index: number): void => {
@@ -226,10 +217,11 @@ export function AnnotationToolbar({
     event.preventDefault();
 
     const nativeSelection = document.getSelection();
-    const anchor = nativeSelection?.anchorNode
+    const hasNativeRange = nativeSelection !== null && !nativeSelection.isCollapsed;
+    const anchor = hasNativeRange && nativeSelection.anchorNode
       ? offsetAtBoundary(root, nativeSelection.anchorNode, nativeSelection.anchorOffset)
       : null;
-    const focus = nativeSelection?.focusNode
+    const focus = hasNativeRange && nativeSelection.focusNode
       ? offsetAtBoundary(root, nativeSelection.focusNode, nativeSelection.focusOffset)
       : null;
     const currentFocus = focus ?? keyboardCursorRef.current;
@@ -276,13 +268,25 @@ export function AnnotationToolbar({
     const focus = root && nativeSelection?.focusNode
       ? offsetAtBoundary(root, nativeSelection.focusNode, nativeSelection.focusOffset)
       : null;
-    keyboardCursorRef.current = focus ?? 0;
+    if (focus !== null && nativeSelection && !nativeSelection.isCollapsed) keyboardCursorRef.current = focus;
     keyboardAnchorRef.current = null;
   };
 
   return (
     <section className="annotation-toolbar" aria-label="Highlight controls">
       <div className="annotation-controls">
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={disabled || validHighlights.length === 0}
+          onPointerDown={() => {
+            toolbarActivationRef.current = false;
+            clearSelection();
+          }}
+          onClick={clearHighlights}
+        >
+          Clear highlights
+        </button>
         <button
           ref={highlightButtonRef}
           className="button button-secondary"
@@ -297,18 +301,6 @@ export function AnnotationToolbar({
           onClick={addSelection}
         >
           Highlight selection
-        </button>
-        <button
-          className="button button-secondary"
-          type="button"
-          disabled={disabled || validHighlights.length === 0}
-          onPointerDown={() => {
-            toolbarActivationRef.current = false;
-            clearSelection();
-          }}
-          onClick={clearHighlights}
-        >
-          Clear highlights
         </button>
       </div>
 
