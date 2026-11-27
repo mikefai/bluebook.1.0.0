@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../app/AppShell';
-import type { Exam, ExamRepository, ExamSummary, ModuleId, Question } from '../../domain/types';
+import type { Exam, ExamId, ExamRepository, ExamSummary, ModuleId, Question } from '../../domain/types';
 import { scoreAttempt } from '../../domain/scoreAttempt';
 import { createSession, sessionReducer, type SessionState, type SessionStage } from '../../session/sessionReducer';
 import * as sessionApi from '../../session/sessionReducer';
@@ -122,8 +122,8 @@ async function flushRunnerMicrotasks(): Promise<void> {
   });
 }
 
-function practiceSessionAt(target: Exclude<SessionStage, 'complete'>): SessionState {
-  let session = createSession(11, 'practice', NOW_MS);
+function practiceSessionAt(target: Exclude<SessionStage, 'complete'>, examId: ExamId = 11): SessionState {
+  let session = createSession(examId, 'practice', NOW_MS);
   while (session.stage !== target) {
     if (session.stage === 'break') {
       session = sessionReducer(session, {
@@ -741,6 +741,79 @@ describe('ExamRunner', () => {
     const after = loadPersistedState(localStorage);
     expect(after.activeSession?.examId).toBe(12);
     expect(after.completedAttempts.filter(({ attemptId }) => attemptId === finalSession.attemptId)).toHaveLength(1);
+  });
+
+  it('keeps normal completions distinct when another exam has the same attempt ID', async () => {
+    const user = userEvent.setup();
+    const exam11 = validExam(11);
+    const exam12 = validExam(12);
+    const repository = repositoryForExams(exam11, exam12);
+    const sharedAttemptId = 'task9-cross-exam-collision';
+    const existingAttempt = {
+      attemptId: sharedAttemptId,
+      examId: 11 as const,
+      mode: 'practice' as const,
+      completedAtMs: NOW_MS,
+      result: scoreAttempt(exam11, {}, {}),
+    };
+    const activeSession = { ...practiceSessionAt('math-m2', 12), attemptId: sharedAttemptId };
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession,
+      completedAttempts: [existingAttempt],
+    });
+
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /resume exam 12/i }));
+    await user.click(screen.getByRole('button', { name: /submit module/i }));
+    await user.click(within(screen.getByRole('alertdialog', { name: /unanswered/i }))
+      .getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => expect(loadPersistedState(localStorage).completedAttempts).toHaveLength(2));
+    const attempts = loadPersistedState(localStorage).completedAttempts;
+    expect(attempts.map(({ examId, attemptId }) => [examId, attemptId])).toEqual([
+      [11, sharedAttemptId],
+      [12, sharedAttemptId],
+    ]);
+    expect(screen.getByRole('heading', { name: 'Exam 12 results' })).toBeVisible();
+  });
+
+  it('recovers a terminal attempt when another exam has the same attempt ID', async () => {
+    const exam11 = validExam(11);
+    const exam12 = validExam(12);
+    const repository = repositoryForExams(exam11, exam12);
+    const sharedAttemptId = 'task9-terminal-cross-exam-collision';
+    const existingAttempt = {
+      attemptId: sharedAttemptId,
+      examId: 11 as const,
+      mode: 'practice' as const,
+      completedAtMs: NOW_MS,
+      result: scoreAttempt(exam11, {}, {}),
+    };
+    const beforeTerminal = practiceSessionAt('math-m2', 12);
+    const terminal = {
+      ...sessionReducer(beforeTerminal, {
+        type: 'SUBMIT_STAGE',
+        stage: 'math-m2',
+        nowMs: NOW_MS + 1,
+      }),
+      attemptId: sharedAttemptId,
+    };
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: terminal,
+      completedAttempts: [existingAttempt],
+    });
+
+    render(<AppShell repository={repository} />);
+
+    await waitFor(() => expect(loadPersistedState(localStorage).activeSession).toBeNull());
+    const attempts = loadPersistedState(localStorage).completedAttempts;
+    expect(attempts.map(({ examId, attemptId }) => [examId, attemptId])).toEqual([
+      [11, sharedAttemptId],
+      [12, sharedAttemptId],
+    ]);
+    expect(screen.getByRole('heading', { name: 'Exam 12 results' })).toBeVisible();
   });
 
   it('keeps a failed atomic terminal save in memory without claiming it is durable, and resumes disk after reload', async () => {

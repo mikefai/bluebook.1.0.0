@@ -39,7 +39,7 @@ function ChoiceReview({
       {CHOICE_LETTERS.map((letter) => {
         const isKeyedAnswer = letter === question.correctAnswer;
         const isSelected = letter === selectedLetter;
-        const rationale = question.distractorRationales[letter];
+        const rationale = isKeyedAnswer ? undefined : question.distractorRationales[letter];
         return (
           <li
             className={`answer-review-choice${isKeyedAnswer ? ' is-keyed-answer' : ''}${isSelected ? ' is-selected-answer' : ''}`}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ExamCatalog, type ExamSelectionIntent } from '../components/catalog/ExamCatalog';
+import { ExamCatalog, reviewResultButtonId, type ExamSelectionIntent } from '../components/catalog/ExamCatalog';
 import { ResultsView } from '../components/results/ResultsView';
 import { ExamRunner } from '../components/runner/ExamRunner';
 import { scoreAttempt } from '../domain/scoreAttempt';
@@ -89,6 +89,10 @@ function serialized(state: PersistedState): string | null {
   }
 }
 
+function attemptIdentity(examId: ExamId, attemptId: string): string {
+  return `${examId}:${attemptId}`;
+}
+
 export function AppShell({ repository }: AppShellProps): JSX.Element {
   const initialReadRef = useRef<PersistedStateRead | null>(null);
   const initialCheckpointReadRef = useRef<RunnerExitCheckpointRead | null>(null);
@@ -126,6 +130,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     readonly examId: ExamId;
     readonly attemptId: string;
   } | null>(null);
+  const reviewFocusOnReturnRef = useRef<{ readonly examId: ExamId; readonly attemptId: string } | null>(null);
   const summaries = useMemo(() => repository.list(), [repository]);
 
   const invalidateRunnerGeneration = useCallback((): number => {
@@ -192,7 +197,13 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     const handleStorage = (event: StorageEvent): void => {
       if (event.key !== GAUNTLET_STORAGE_KEY && event.key !== null) return;
       const latest = readPersistedState(persistedRef.current, durableRawRef.current);
-      if (!latest.canWrite || latest.raw === durableRawRef.current) return;
+      if (!latest.canWrite || !latest.storage) {
+        reviewFocusOnReturnRef.current = null;
+        setSelectedAttempt(null);
+        setNotice('Saved results are hidden while local storage cannot be read.');
+        return;
+      }
+      if (latest.raw === durableRawRef.current) return;
       adoptRead(latest);
     };
 
@@ -423,7 +434,8 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     generation: number,
   ): Promise<void> => {
     if (generation !== runnerGenerationRef.current) return runnerQueueRef.current;
-    if (finalizationQueuedRef.current === completedSession.attemptId) return runnerQueueRef.current;
+    const completedIdentity = attemptIdentity(completedSession.examId, completedSession.attemptId);
+    if (finalizationQueuedRef.current === completedIdentity) return runnerQueueRef.current;
     const identity = runnerIdentityRef.current;
     if (
       identity === null ||
@@ -432,7 +444,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       completedSession.revision <= identity.revision
     ) return runnerQueueRef.current;
 
-    finalizationQueuedRef.current = completedSession.attemptId;
+    finalizationQueuedRef.current = completedIdentity;
     queuedRevisionRef.current = { attemptId: completedSession.attemptId, revision: completedSession.revision };
     return enqueueRunnerWork(() => withGauntletWriteLock(() => {
       if (generation !== runnerGenerationRef.current) return;
@@ -457,7 +469,9 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         ? pending!.state
         : latest.state;
       const prior = baseState.completedAttempts.find(
-        (attempt) => attempt.attemptId === completedSession.attemptId,
+        (attempt) =>
+          attempt.attemptId === completedSession.attemptId &&
+          attempt.examId === completedSession.examId,
       );
       const attempt: CompletedAttempt = prior ?? {
         attemptId: completedSession.attemptId,
@@ -499,7 +513,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const recoverTerminalSnapshot = useCallback(async (session: SessionState): Promise<boolean> => {
     if (session.stage !== 'complete') return true;
     const existing = persistedRef.current.completedAttempts.some(
-      (attempt) => attempt.attemptId === session.attemptId,
+      (attempt) => attempt.attemptId === session.attemptId && attempt.examId === session.examId,
     );
     const exam = repository.get(session.examId);
     if (!exam) return false;
@@ -532,9 +546,11 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const recoveredAttemptRef = useRef<string | null>(null);
   useEffect(() => {
     const session = persisted.activeSession;
-    if (session?.stage !== 'complete' || recoveredAttemptRef.current === session.attemptId) return;
+    if (session?.stage !== 'complete') return;
+    const identity = attemptIdentity(session.examId, session.attemptId);
+    if (recoveredAttemptRef.current === identity) return;
     void recoverTerminalSnapshot(session).then((recovered) => {
-      if (recovered) recoveredAttemptRef.current = session.attemptId;
+      if (recovered) recoveredAttemptRef.current = identity;
     });
   }, [persisted.activeSession, recoverTerminalSnapshot]);
 
@@ -602,6 +618,13 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     ? { attempt: selectedResultAttempt, exam: selectedResultExam }
     : null;
 
+  useEffect(() => {
+    const pending = reviewFocusOnReturnRef.current;
+    if (selectedAttempt !== null || !pending) return;
+    document.getElementById(reviewResultButtonId(pending.examId, pending.attemptId))?.focus();
+    reviewFocusOnReturnRef.current = null;
+  }, [selectedAttempt]);
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -628,6 +651,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
           exam={resultsToShow.exam}
           result={resultsToShow.attempt.result}
           onReturn={() => {
+            reviewFocusOnReturnRef.current = selectedAttempt;
             setSelectedAttempt(null);
             setNotice(null);
           }}

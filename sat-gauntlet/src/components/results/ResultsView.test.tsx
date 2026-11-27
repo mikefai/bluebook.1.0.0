@@ -1,13 +1,17 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../app/AppShell';
 import { scoreAttempt } from '../../domain/scoreAttempt';
 import type { Exam, ExamRepository, Question } from '../../domain/types';
 import { createSession } from '../../session/sessionReducer';
-import { savePersistedState, type CompletedAttempt } from '../../storage/attemptStore';
+import { GAUNTLET_STORAGE_KEY, savePersistedState, type CompletedAttempt } from '../../storage/attemptStore';
 import { validExam, validMathQuestion, validQuestion, validSprQuestion } from '../../test/fixtures';
 import { ResultsView } from './ResultsView';
+
+const styleSource = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 const NOW_MS = 1_700_000_000_000;
 
@@ -143,6 +147,7 @@ describe('ResultsView completed answer review', () => {
       correctAnswer: 'A',
       solution: 'The author qualifies the claim in the final sentence.',
       distractorRationales: {
+        A: 'The keyed answer is supported and must not be labeled incorrect.',
         B: 'Choice B reverses the direction of the comparison.',
         C: 'Choice C mistakes correlation for the stated cause.',
         D: 'Choice D adds a claim that the passage never makes.',
@@ -193,6 +198,14 @@ describe('ResultsView completed answer review', () => {
     expect(screen.getByText('Choice B reverses the direction of the comparison.')).toBeVisible();
     expect(screen.getByText('Choice C mistakes correlation for the stated cause.')).toBeVisible();
     expect(screen.getByText('Choice D adds a claim that the passage never makes.')).toBeVisible();
+    expect(screen.queryByText('The keyed answer is supported and must not be labeled incorrect.'))
+      .not.toBeInTheDocument();
+    const incorrectReview = within(review.getByRole('article', { name: 'Question 2' }));
+    const keyedChoice = within(incorrectReview.getByRole('list', { name: /answer choices and distractor explanations/i }))
+      .getByText(/Choice A · Correct answer/i).closest('li');
+    expect(keyedChoice).not.toBeNull();
+    expect(within(keyedChoice as HTMLElement).queryByText(/why this option is not correct/i))
+      .not.toBeInTheDocument();
     expectNoUnsupportedScoreClaims();
   });
 
@@ -213,31 +226,61 @@ describe('ResultsView completed answer review', () => {
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
     expectNoUnsupportedScoreClaims();
   });
+
+  it('wraps a long incorrect SPR response inside a narrow result card', () => {
+    const response = '9'.repeat(120);
+    const spr = validSprQuestion({
+      id: 'math-long-response',
+      stem: 'A response with many digits.',
+      acceptedAnswers: ['5'],
+    });
+    const exam = reviewExam([spr]);
+    const result = scoreAttempt(exam, { [spr.id]: response }, {});
+    const { container } = render(<ResultsView exam={exam} result={result} onReturn={vi.fn()} />);
+    expect(container.querySelector('.answer-review-response-summary p')).not.toBeNull();
+    const responseRule = /\.answer-review-response-summary p\s*\{([^}]*)\}/u.exec(styleSource)?.[1] ?? '';
+    expect(responseRule).toMatch(/min-width:\s*0/u);
+    expect(responseRule).toMatch(/overflow-wrap:\s*anywhere/u);
+    expect(responseRule).toMatch(/word-break:\s*break-word/u);
+  });
 });
 
 describe('AppShell answer review gating', () => {
-  it('opens the matching persisted result from catalog history and returns to the catalog', async () => {
+  it('opens the selected persisted history result and restores its keyboard focus on return', async () => {
     const user = userEvent.setup();
     const exam = validExam(11);
     const firstQuestion = exam.questions[0]!;
     const result = scoreAttempt(exam, { [firstQuestion.id]: answerFor(firstQuestion) }, {});
-    const attempt: CompletedAttempt = {
-      attemptId: 'attempt-11-result-review',
+    const oldAttempt: CompletedAttempt = {
+      attemptId: 'attempt-11-result-review-old',
       examId: 11,
       mode: 'practice',
       completedAtMs: NOW_MS,
       result,
     };
-    expect(savePersistedState(localStorage, { version: 1, activeSession: null, completedAttempts: [attempt] })).toBe(true);
+    const latestAttempt: CompletedAttempt = {
+      ...oldAttempt,
+      attemptId: 'attempt-11-result-review-latest',
+      completedAtMs: NOW_MS + 1,
+      result: scoreAttempt(exam, {}, {}),
+    };
+    expect(savePersistedState(localStorage, {
+      version: 1,
+      activeSession: null,
+      completedAttempts: [oldAttempt, latestAttempt],
+    })).toBe(true);
     const repository: ExamRepository = {
       list: () => [{ id: exam.id, title: exam.title, label: 'Saved result fixture', questionCount: exam.questions.length }],
       get: (id) => id === exam.id ? exam : undefined,
     };
     render(<AppShell repository={repository} />);
 
-    await user.click(screen.getByRole('button', { name: /review latest completed attempt/i }));
+    const originatingReview = screen.getByRole('button', { name: /review exam 11 attempt 2/i });
+    originatingReview.focus();
+    await user.keyboard('{Enter}');
 
     expect(screen.getByRole('heading', { name: 'Exam 11 results' })).toBeVisible();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Exam 11 results' }));
     expect(screen.getByText('Reading and Writing: 1 / 54')).toBeVisible();
     expect(screen.getByText('Math: 0 / 44')).toBeVisible();
     const review = within(screen.getByRole('region', { name: /answer review/i }));
@@ -249,7 +292,54 @@ describe('AppShell answer review gating', () => {
     await user.click(screen.getByRole('button', { name: /return to exam catalog/i }));
 
     expect(screen.queryByRole('region', { name: /answer review/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /review latest completed attempt/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /review exam 11 attempt 2/i })).toBeVisible();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /review exam 11 attempt 2/i }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /start exam 11/i }));
+  });
+
+  it('fails closed when a relevant storage event cannot reverify the durable result', async () => {
+    const user = userEvent.setup();
+    const exam = validExam(11);
+    const firstQuestion = exam.questions[0]!;
+    const result = scoreAttempt(exam, { [firstQuestion.id]: answerFor(firstQuestion) }, {});
+    const attempt: CompletedAttempt = {
+      attemptId: 'attempt-11-storage-invalidated',
+      examId: 11,
+      mode: 'practice',
+      completedAtMs: NOW_MS,
+      result,
+    };
+    savePersistedState(localStorage, { version: 1, activeSession: null, completedAttempts: [attempt] });
+    const repository: ExamRepository = {
+      list: () => [{ id: exam.id, title: exam.title, label: 'Saved result fixture', questionCount: exam.questions.length }],
+      get: (id) => id === exam.id ? exam : undefined,
+    };
+    render(<AppShell repository={repository} />);
+    await user.click(screen.getByRole('button', { name: /review exam 11 attempt 1/i }));
+    expect(screen.getByRole('region', { name: /answer review/i })).toBeVisible();
+
+    const originalGetItem = Storage.prototype.getItem;
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+      if (this === localStorage && key === GAUNTLET_STORAGE_KEY) {
+        throw new Error('storage denied');
+      }
+      return originalGetItem.call(this, key);
+    });
+    try {
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', {
+          key: GAUNTLET_STORAGE_KEY,
+          newValue: null,
+          storageArea: localStorage,
+        }));
+      });
+
+      expect(screen.queryByRole('region', { name: /answer review/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(`Correct answer: ${answerFor(firstQuestion)}`)).not.toBeInTheDocument();
+    } finally {
+      getItem.mockRestore();
+    }
   });
 
   it('does not reveal a persisted result when its exam content is unavailable', async () => {
@@ -271,7 +361,7 @@ describe('AppShell answer review gating', () => {
     };
     render(<AppShell repository={repository} />);
 
-    await user.click(screen.getByRole('button', { name: /review latest completed attempt/i }));
+    await user.click(screen.getByRole('button', { name: /review exam 11 attempt 1/i }));
 
     expect(screen.getByRole('status')).toHaveTextContent(/content is not available for this saved result/i);
     expect(screen.queryByRole('region', { name: /answer review/i })).not.toBeInTheDocument();

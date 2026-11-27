@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import type { AttemptResult, Exam } from '../../domain/types';
 import { AnswerReview } from './AnswerReview';
 import { DomainBreakdown } from './DomainBreakdown';
@@ -20,6 +20,11 @@ function percentage(correct: number, total: number): string {
 }
 
 export function ResultsView({ exam, result, onReturn }: ResultsViewProps): JSX.Element {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
   const readingWritingTotal = sectionTotal(exam, 'reading-writing');
   const mathTotal = sectionTotal(exam, 'math');
   const totalQuestions = exam.questions.length;
@@ -28,7 +33,7 @@ export function ResultsView({ exam, result, onReturn }: ResultsViewProps): JSX.E
       <header className="results-header">
         <div>
           <p className="section-eyebrow">Completed practice attempt</p>
-          <h2 id="results-view-heading">{exam.title} results</h2>
+          <h2 id="results-view-heading" ref={headingRef} tabIndex={-1}>{exam.title} results</h2>
           <p>Raw counts and question-level diagnostics for this completed exam.</p>
         </div>
         <button className="button button-secondary" type="button" onClick={() => onReturn()}>

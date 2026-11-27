@@ -9,15 +9,21 @@ type Delimiter = {
 };
 
 type TextSegment = { readonly kind: 'text'; readonly value: string };
-type MathSegment = { readonly kind: 'math'; readonly value: string; readonly displayMode: boolean };
+type MathSegment = {
+  readonly kind: 'math';
+  readonly value: string;
+  readonly source: string;
+  readonly displayMode: boolean;
+};
 type Segment = TextSegment | MathSegment;
 
 const DELIMITERS: readonly Delimiter[] = [
   { open: '\\[', close: '\\]', displayMode: true },
   { open: '\\(', close: '\\)', displayMode: false },
   { open: '$$', close: '$$', displayMode: true },
-  { open: '$', close: '$', displayMode: false },
 ];
+
+const TRUST_REQUIRED_COMMAND = /\\(?:href|url|includegraphics|htmlClass|htmlId|htmlStyle|htmlData)\b/u;
 
 function isEscapedAt(text: string, index: number): boolean {
   let slashes = 0;
@@ -30,9 +36,6 @@ function findOpening(text: string, from: number): { readonly index: number; read
     if (isEscapedAt(text, index)) continue;
     for (const delimiter of DELIMITERS) {
       if (!text.startsWith(delimiter.open, index)) continue;
-      if (delimiter.open === '$') {
-        if (text[index - 1] === '$' || text[index + 1] === '$' || /\s/u.test(text[index + 1] ?? '')) continue;
-      }
       return { index, delimiter };
     }
   }
@@ -42,8 +45,6 @@ function findOpening(text: string, from: number): { readonly index: number; read
 function findClosing(text: string, from: number, delimiter: Delimiter): number {
   for (let index = from; index <= text.length - delimiter.close.length; index += 1) {
     if (!isEscapedAt(text, index) && text.startsWith(delimiter.close, index)) {
-      if (delimiter.close === '$' && (text[index - 1] === '$' || text[index + 1] === '$')) continue;
-      if (delimiter.close === '$' && /\s/u.test(text[index - 1] ?? '')) continue;
       return index;
     }
   }
@@ -73,7 +74,12 @@ function splitText(text: string): readonly Segment[] {
     if (value.trim().length === 0) {
       segments.push({ kind: 'text', value: text.slice(opening.index, closingIndex + opening.delimiter.close.length) });
     } else {
-      segments.push({ kind: 'math', value, displayMode: opening.delimiter.displayMode });
+      segments.push({
+        kind: 'math',
+        value,
+        source: text.slice(opening.index, closingIndex + opening.delimiter.close.length),
+        displayMode: opening.delimiter.displayMode,
+      });
     }
     cursor = closingIndex + opening.delimiter.close.length;
   }
@@ -87,7 +93,7 @@ function renderMath(value: string, displayMode: boolean): string | null {
     return renderToString(value, {
       displayMode,
       output: 'htmlAndMathml',
-      throwOnError: false,
+      throwOnError: true,
       strict: 'error',
       trust: false,
       maxSize: 20,
@@ -110,7 +116,9 @@ export function SafeText({ text, className }: SafeTextProps): JSX.Element {
       {splitText(text).map((segment, index) => {
         if (segment.kind === 'text') return <span key={index}>{segment.value}</span>;
         const html = renderMath(segment.value, segment.displayMode);
-        if (html === null) return <code className="safe-math-error" key={index}>{segment.value}</code>;
+        if (html === null || TRUST_REQUIRED_COMMAND.test(segment.value)) {
+          return <span className="safe-math-error" key={index}>{segment.source}</span>;
+        }
         return (
           <span
             className={segment.displayMode ? 'safe-math safe-math-display' : 'safe-math'}

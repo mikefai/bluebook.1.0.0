@@ -28,15 +28,23 @@ function bestAttemptByExam(
   return best;
 }
 
-function latestAttemptByExam(
+function attemptsByExam(
   history: readonly CompletedAttempt[],
-): ReadonlyMap<ExamId, CompletedAttempt> {
-  const latest = new Map<ExamId, CompletedAttempt>();
+): ReadonlyMap<ExamId, readonly CompletedAttempt[]> {
+  const attempts = new Map<ExamId, CompletedAttempt[]>();
   for (const attempt of history) {
-    const current = latest.get(attempt.examId);
-    if (!current || attempt.completedAtMs >= current.completedAtMs) latest.set(attempt.examId, attempt);
+    const examAttempts = attempts.get(attempt.examId) ?? [];
+    examAttempts.push(attempt);
+    attempts.set(attempt.examId, examAttempts);
   }
-  return latest;
+  for (const examAttempts of attempts.values()) {
+    examAttempts.sort((left, right) => right.completedAtMs - left.completedAtMs);
+  }
+  return attempts;
+}
+
+export function reviewResultButtonId(examId: ExamId, attemptId: string): string {
+  return `review-result-${examId}-${encodeURIComponent(attemptId)}`;
 }
 
 export function ExamCatalog({
@@ -52,7 +60,7 @@ export function ExamCatalog({
   const focusReturnExamId = useRef<ExamId | null>(null);
   const shouldRestoreFocus = useRef(false);
   const bestAttempts = bestAttemptByExam(history);
-  const latestAttempts = latestAttemptByExam(history);
+  const attempts = attemptsByExam(history);
   const showReviewActions = activeSession === null && canReviewResults;
 
   useEffect(() => {
@@ -93,7 +101,7 @@ export function ExamCatalog({
       <div className="exam-grid">
         {summaries.map((summary) => {
           const best = bestAttempts.get(summary.id);
-          const latest = latestAttempts.get(summary.id);
+          const examAttempts = attempts.get(summary.id) ?? [];
           const isActive = activeSession?.examId === summary.id;
           const headingId = `exam-card-title-${summary.id}`;
 
@@ -133,15 +141,17 @@ export function ExamCatalog({
               )}
 
               <div className="exam-card-actions">
-                {latest && showReviewActions && (
+                {showReviewActions && examAttempts.map((attempt, index) => (
                   <button
                     className="button button-secondary review-result-button"
+                    id={reviewResultButtonId(summary.id, attempt.attemptId)}
+                    key={attempt.attemptId}
                     type="button"
-                    onClick={() => onReviewResult(summary.id, latest.attemptId)}
+                    onClick={() => onReviewResult(summary.id, attempt.attemptId)}
                   >
-                    Review latest completed attempt
+                    Review Exam {summary.id} attempt {index + 1}
                   </button>
-                )}
+                ))}
                 {isActive && (
                   <button
                     ref={(button) => {

@@ -131,7 +131,7 @@ describe('ExamCatalog', () => {
       .not.toBeInTheDocument();
   });
 
-  it('offers review for the latest completed attempt and passes its attempt identity', async () => {
+  it('offers review for every completed attempt and dispatches the selected attempt identity', async () => {
     const user = userEvent.setup();
     const repository = fakeRepository();
     const history = [
@@ -151,10 +151,11 @@ describe('ExamCatalog', () => {
       />,
     );
 
-    await user.click(within(screen.getByRole('article', { name: /exam 11/i }))
-      .getByRole('button', { name: /review latest completed attempt/i }));
+    const exam11 = within(screen.getByRole('article', { name: /exam 11/i }));
+    expect(exam11.getAllByRole('button', { name: /review exam 11 attempt/i })).toHaveLength(3);
+    await user.click(exam11.getByRole('button', { name: /review exam 11 attempt 2/i }));
 
-    expect(onReviewResult).toHaveBeenCalledExactlyOnceWith(11, 'exam-11-30');
+    expect(onReviewResult).toHaveBeenCalledExactlyOnceWith(11, 'exam-11-20');
   });
 
   it('hides completed answer-review actions while an attempt is active', () => {
@@ -171,7 +172,7 @@ describe('ExamCatalog', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: /review latest completed attempt/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /review exam 11 attempt/i })).not.toBeInTheDocument();
   });
 
   it('hides completed result review when the in-memory history is not yet durable', () => {
@@ -187,7 +188,7 @@ describe('ExamCatalog', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: /review latest completed attempt/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /review exam 11 attempt/i })).not.toBeInTheDocument();
   });
 
   it('offers Resume only for the active exam and resumes its saved session without restarting it', async () => {
