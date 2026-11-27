@@ -1337,3 +1337,57 @@ describe('ExamRunner', () => {
     }
   });
 });
+
+describe('ExamRunner tool persistence limits', () => {
+  it('rejects an oversized note and keeps later navigation and answers persistable', async () => {
+    const user = userEvent.setup();
+    const first = readingQuestion(1, 1);
+    const second = readingQuestion(1, 2);
+    const exam = examWith(first, second);
+    let initialSession = createSession(11, 'practice', NOW_MS);
+    initialSession = sessionReducer(initialSession, {
+      type: 'SET_NOTE',
+      stage: 'rw-m1',
+      questionId: first.id,
+      note: 'short',
+    });
+    savePersistedState(localStorage, {
+      version: 1,
+      activeSession: initialSession,
+      completedAttempts: [],
+    });
+
+    const onPersist = vi.fn((nextSession: SessionState) => {
+      const previous = loadPersistedState(localStorage);
+      savePersistedState(localStorage, { ...previous, activeSession: nextSession });
+    });
+    render(
+      <ExamRunner
+        exam={exam}
+        initialSession={initialSession}
+        onPersist={onPersist}
+        onExitCheckpoint={vi.fn()}
+        onComplete={vi.fn()}
+        onReturnToCatalog={vi.fn()}
+        now={() => NOW_MS}
+      />,
+    );
+
+    const notes = screen.getByRole('textbox', { name: new RegExp(first.id, 'i') }) as HTMLTextAreaElement;
+    fireEvent.change(notes, { target: { value: 'x'.repeat(5 * 1024 * 1024) } });
+    expect(notes.value.length).toBe(5);
+    expect(notes.value).toBe('short');
+    expect(screen.getByRole('alert')).toHaveTextContent(/5 MiB.*notes and highlights.*previous edit was kept/i);
+    await user.click(screen.getByRole('button', { name: /next question/i }));
+    await user.click(screen.getByRole('radio', { name: /option a/i }));
+
+    await waitFor(() => {
+      expect(loadPersistedState(localStorage).activeSession).toMatchObject({
+        currentQuestionIndex: 1,
+        notes: { [first.id]: 'short' },
+        answers: { [second.id]: 'A' },
+      });
+    });
+    expect(onPersist).toHaveBeenCalled();
+  });
+});

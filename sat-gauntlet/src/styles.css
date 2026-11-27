@@ -845,6 +845,19 @@ h1 {
   user-select: text;
 }
 
+.annotation-passage:focus-visible {
+  outline: 3px solid #154b8b;
+  outline-offset: 4px;
+  border-radius: 0.15rem;
+}
+
+.annotation-instructions {
+  margin: 0;
+  color: #5e6a7d;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
 .passage-highlight {
   border-radius: 0.12rem;
   background: #fff0a8;
@@ -925,6 +938,17 @@ h1 {
 .notes-panel textarea:disabled {
   background: #f1f3f7;
   color: #5c6879;
+}
+
+.tool-edit-alert {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d9a3a3;
+  border-radius: 0.6rem;
+  background: #fff4f3;
+  color: #772d2d;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .math-tool-launchers {

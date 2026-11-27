@@ -1,0 +1,47 @@
+# Task 8: Add Annotations, Notes, Calculator, and Math Reference
+
+Date: 2026-11-27
+
+## Implemented
+
+- Added passage annotation controls that map DOM selections back to immutable passage offsets. Overlapping ranges remain independent in session state; the passage is rendered from the source string and saved data contains only `{ start, end, text }` ranges.
+- Added per-question notes and wired both notes and highlights to the existing reducer actions. The runner persists these changes through `onPersist`; reducer and storage validation remain unchanged.
+- Added an offline calculator with a bounded tokenizer and recursive-descent parser. It supports arithmetic precedence, unary signs, grouped expressions, right-associative powers, square roots, and sine/cosine/tangent in degree or radian mode. Invalid syntax, unsupported tokens, division by zero, invalid domains, excessive input, and nonfinite results return an accessible error status.
+- Added the Math reference and mounted calculator/reference controls only in Math. Notes are available for every question, while annotation controls appear only for passage questions.
+- Reused the runner's accessible modal behavior for focus containment, Escape dismissal, and focus restoration. Added responsive tool and formula styles.
+
+## Red-to-green evidence
+
+- RED at `ce46069`: `npm run test:run -- src/components/tools` — exit 1; four suites failed to resolve the four planned missing tool modules, with no tests collected. The primary independently reproduced this expected failure.
+- GREEN: `npm run test:run -- src/components/tools src/components/runner src/session src/storage` — 10 files, 105 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 38 modules.
+- GREEN: `npm run test:run` — 18 files, 203 tests passed.
+- GREEN: Task 8 evaluator scan — no `eval(` or `new Function` patterns found under `sat-gauntlet/src`.
+- GREEN: `npm run guard:current` — all 19 protected root files unchanged.
+- GREEN: `git diff --cached --check` — passed.
+
+## Concerns
+
+No unresolved Task 8 concerns. Browser E2E and visual checks were not run; the plan assigns real-browser workflows to a later task.
+
+## Fix round 1: storage budget, live selection, and trigonometric boundaries
+
+- Added an ExamRunner regression for replacing a valid note with 5 MiB of ASCII. The runner now measures proposed note/highlight data against the same combined UTF-8 JSON budget used by storage before dispatching reducer actions. Rejected edits keep the prior controlled value, show an accessible alert, and do not prevent later navigation or answer saves.
+- Exposed the shared notes/highlights budget predicate and added a storage boundary test for the exact 5 MiB limit plus a two-byte UTF-8 overage.
+- Added AnnotationToolbar regressions for backward selection across existing marks, document `selectionchange` updates without mouseup, a keyboard-focusable passage with selection guidance, and clearing ranges when focus or selection moves to Notes/outside the passage. The toolbar now tracks document selection and focus, retains a range only while the Highlight button is deliberately focused/activated, and clears the browser selection after use.
+- Added a functional keyboard regression for selecting passage text with Shift+Arrow and applying the highlight. The passage now implements a text-offset caret/anchor path so this flow works across the rendered mark segments.
+- Added calculator regressions for `1 / cos(90)`, `tan(9000090)`, the nearby valid degree `89.99999999999`, equivalent radian poles, and a nearby valid radian. Trig now reduces angles before evaluation, returns exact values at exact quadrants, and no longer uses a broad cosine threshold that treated nearby angles as poles.
+
+### Red-to-green evidence
+
+- RED: `npm run test:run -- src/components/runner/ExamRunner.test.tsx src/components/tools/AnnotationToolbar.test.tsx src/components/tools/CalculatorPanel.test.tsx -t "rejects an oversized note|tracks backward and touch-style|clears a selected range|exact degree poles|exact radian poles"` — exit 1; 3 files, 5 tests failed as expected across all three regressions.
+- RED: `npm run test:run -- src/components/tools/AnnotationToolbar.test.tsx -t "keyboard users select"` — exit 1 before keyboard selection handling; the Shift+Arrow flow did not enable/apply highlighting.
+- GREEN: `npm run test:run -- src/components/tools/AnnotationToolbar.test.tsx -t "keyboard users select"` — 1 regression passed.
+- GREEN: `npm run test:run -- src/components/tools src/components/runner/ExamRunner.test.tsx src/storage/attemptStore.test.ts` — 6 files, 90 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 38 modules.
+- GREEN: `npm run test:run` — 18 files, 210 tests passed.
+- GREEN: `rg -n 'eval\(|new Function' src` safety scan — no matches under `sat-gauntlet/src`.
+- GREEN: `npm run guard:current` — all 19 protected root files unchanged.
+- GREEN: `git diff --check` and `git diff --cached --check` — passed.

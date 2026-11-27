@@ -17,6 +17,36 @@ const MAX_EXPRESSION_LENGTH = 160;
 const MAX_TOKEN_COUNT = 96;
 const MAX_NESTING_DEPTH = 32;
 
+type TrigFunction = 'sin' | 'cos' | 'tan';
+
+function exactQuadrantValue(name: TrigFunction, quadrant: number): number {
+  const normalizedQuadrant = ((quadrant % 4) + 4) % 4;
+  if (name === 'sin') return [0, 1, 0, -1][normalizedQuadrant]!;
+  if (name === 'cos') return [1, 0, -1, 0][normalizedQuadrant]!;
+  if (normalizedQuadrant % 2 === 1) throw new Error('Tangent is undefined at this angle.');
+  return 0;
+}
+
+function calculateTrig(name: TrigFunction, angle: number, angleMode: CalculatorAngleMode): number {
+  let radians: number;
+  if (angleMode === 'degrees') {
+    const normalizedDegrees = ((angle % 360) + 360) % 360;
+    const quadrant = normalizedDegrees / 90;
+    if (Number.isInteger(quadrant)) return exactQuadrantValue(name, quadrant);
+    radians = normalizedDegrees * Math.PI / 180;
+  } else {
+    const normalizedRadians = angle % (2 * Math.PI);
+    const quarterTurn = Math.PI / 2;
+    const quadrant = Math.round(normalizedRadians / quarterTurn);
+    if (normalizedRadians === quadrant * quarterTurn) return exactQuadrantValue(name, quadrant);
+    radians = normalizedRadians;
+  }
+
+  if (name === 'sin') return Math.sin(radians);
+  if (name === 'cos') return Math.cos(radians);
+  return Math.tan(radians);
+}
+
 function tokenize(expression: string): readonly Token[] {
   if (expression.trim().length === 0) throw new Error('Enter an expression.');
   if (expression.length > MAX_EXPRESSION_LENGTH) throw new Error('Expression is too long.');
@@ -167,11 +197,7 @@ class ExpressionParser {
       return this.requireFinite(Math.sqrt(argument));
     }
 
-    const radians = this.angleMode === 'degrees' ? argument * Math.PI / 180 : argument;
-    if (name === 'sin') return this.requireFinite(Math.sin(radians));
-    if (name === 'cos') return this.requireFinite(Math.cos(radians));
-    if (Math.abs(Math.cos(radians)) < 1e-12) throw new Error('Tangent is undefined at this angle.');
-    return this.requireFinite(Math.tan(radians));
+    return this.requireFinite(calculateTrig(name as TrigFunction, argument, this.angleMode));
   }
 
   private enterNesting(): void {

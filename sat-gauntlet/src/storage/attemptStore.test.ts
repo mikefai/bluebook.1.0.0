@@ -3,7 +3,9 @@ import { scoreAttempt } from '../domain/scoreAttempt';
 import { createSession } from '../session/sessionReducer';
 import { validExam } from '../test/fixtures';
 import {
+  isWithinNotesAndHighlightsBudget,
   loadPersistedState,
+  MAX_NOTES_AND_HIGHLIGHTS_BYTES,
   savePersistedState,
   type CompletedAttempt,
   type PersistedState,
@@ -122,6 +124,27 @@ function expectSafeFallback(storage: MemoryStorage): void {
 }
 
 describe('attemptStore', () => {
+  it('measures notes and highlights together by UTF-8 bytes at the exact storage limit', () => {
+    const questionId = 'sat11-rw-m1-01';
+    const highlights = {
+      [questionId]: [{ start: 0, end: 1, text: 'x' }],
+    };
+    const emptyNoteBytes = new TextEncoder().encode(JSON.stringify({
+      notes: { [questionId]: '' },
+      highlights,
+    })).byteLength;
+    const exactLimitNote = 'x'.repeat(MAX_NOTES_AND_HIGHLIGHTS_BYTES - emptyNoteBytes);
+
+    expect(isWithinNotesAndHighlightsBudget({
+      notes: { [questionId]: exactLimitNote },
+      highlights,
+    })).toBe(true);
+    expect(isWithinNotesAndHighlightsBudget({
+      notes: { [questionId]: `${exactLimitNote}é` },
+      highlights,
+    })).toBe(false);
+  });
+
   it('reports whether persisted state was written successfully', () => {
     const state = persistedState();
     const successfulStorage = new MemoryStorage();

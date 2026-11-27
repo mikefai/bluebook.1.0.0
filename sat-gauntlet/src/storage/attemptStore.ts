@@ -558,7 +558,9 @@ function isCompletedAttempt(value: unknown): value is CompletedAttempt {
   );
 }
 
-function notesAndHighlightsWithinLimit(session: SessionState): boolean {
+export function isWithinNotesAndHighlightsBudget(
+  session: Pick<SessionState, 'notes' | 'highlights'>,
+): boolean {
   try {
     const content = JSON.stringify({ notes: session.notes, highlights: session.highlights });
     if (typeof content !== 'string') return false;
@@ -566,6 +568,10 @@ function notesAndHighlightsWithinLimit(session: SessionState): boolean {
   } catch {
     return false;
   }
+}
+
+function notesAndHighlightsWithinLimit(session: SessionState): boolean {
+  return isWithinNotesAndHighlightsBudget(session);
 }
 
 function isPersistedState(value: unknown): value is PersistedState {

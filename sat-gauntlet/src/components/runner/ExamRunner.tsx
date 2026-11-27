@@ -14,6 +14,7 @@ import { AnnotationToolbar } from '../tools/AnnotationToolbar';
 import { CalculatorPanel } from '../tools/CalculatorPanel';
 import { MathReference } from '../tools/MathReference';
 import { NotesPanel } from '../tools/NotesPanel';
+import { isWithinNotesAndHighlightsBudget } from '../../storage/attemptStore';
 import { RunnerHeader } from './RunnerHeader';
 import { QuestionPane } from './QuestionPane';
 import { ModuleNavigation } from './ModuleNavigation';
@@ -81,6 +82,7 @@ export function ExamRunner({
   const [confirmStage, setConfirmStage] = useState<ModuleStage | null>(null);
   const [checkedQuestionIds, setCheckedQuestionIds] = useState<ReadonlySet<string>>(() => new Set());
   const [eliminatedByQuestion, setEliminatedByQuestion] = useState<Readonly<Record<string, readonly ChoiceLetter[]>>>(() => ({}));
+  const [toolEditNotice, setToolEditNotice] = useState<string | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
   const breakHeadingRef = useRef<HTMLHeadingElement>(null);
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
@@ -286,6 +288,14 @@ export function ExamRunner({
       session.submittedStages.includes(session.stage)
     ) return;
     if (expireAtUserBoundary() === null) return;
+    const proposedNotes = { ...session.notes };
+    if (note.length === 0) delete proposedNotes[question.id];
+    else proposedNotes[question.id] = note;
+    if (!isWithinNotesAndHighlightsBudget({ notes: proposedNotes, highlights: session.highlights })) {
+      setToolEditNotice('This change exceeds the 5 MiB combined notes and highlights limit. Your previous edit was kept.');
+      return;
+    }
+    setToolEditNotice(null);
     dispatch({
       type: 'SET_NOTE',
       stage: session.stage,
@@ -303,6 +313,14 @@ export function ExamRunner({
       session.submittedStages.includes(session.stage)
     ) return;
     if (expireAtUserBoundary() === null) return;
+    const proposedHighlights = { ...session.highlights };
+    if (highlights.length === 0) delete proposedHighlights[question.id];
+    else proposedHighlights[question.id] = highlights.map(({ start, end, text }) => ({ start, end, text }));
+    if (!isWithinNotesAndHighlightsBudget({ notes: session.notes, highlights: proposedHighlights })) {
+      setToolEditNotice('This change exceeds the 5 MiB combined notes and highlights limit. Your previous edit was kept.');
+      return;
+    }
+    setToolEditNotice(null);
     dispatch({
       type: 'SET_HIGHLIGHTS',
       stage: session.stage,
@@ -538,6 +556,7 @@ export function ExamRunner({
           )}
         </div>
       )}
+      {toolEditNotice && <p className="tool-edit-alert" role="alert">{toolEditNotice}</p>}
 
       <ModuleNavigation
         currentIndex={session.currentQuestionIndex}

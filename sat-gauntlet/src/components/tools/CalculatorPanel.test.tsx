@@ -1,18 +1,22 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CalculatorPanel, evaluateCalculator } from './CalculatorPanel';
+import { CalculatorPanel, evaluateCalculator, type CalculatorAngleMode } from './CalculatorPanel';
 
 const PROBE_KEY = '__satGauntletCalculatorProbe';
 
-function expectCalculatorValue(expression: string, expected: number): void {
-  const result = evaluateCalculator(expression);
+function expectCalculatorValue(
+  expression: string,
+  expected: number,
+  angleMode: CalculatorAngleMode = 'degrees',
+): void {
+  const result = evaluateCalculator(expression, angleMode);
   expect(result.ok).toBe(true);
   if (result.ok) expect(result.value).toBeCloseTo(expected, 10);
 }
 
-function expectCalculatorError(expression: string): void {
-  expect(evaluateCalculator(expression).ok).toBe(false);
+function expectCalculatorError(expression: string, angleMode: CalculatorAngleMode = 'degrees'): void {
+  expect(evaluateCalculator(expression, angleMode).ok).toBe(false);
 }
 
 function focusableElements(dialog: HTMLElement): HTMLElement[] {
@@ -47,6 +51,30 @@ describe('evaluateCalculator', () => {
       'unknown(4)',
     ]) {
       expectCalculatorError(expression);
+    }
+  });
+
+  it('recognizes exact degree poles after reducing large angles and keeps nearby degrees valid', () => {
+    expectCalculatorError('1 / cos(90)');
+    expectCalculatorError('tan(9000090)');
+
+    const nearby = evaluateCalculator('tan(89.99999999999)');
+    expect(nearby.ok).toBe(true);
+    if (nearby.ok) {
+      expect(Number.isFinite(nearby.value)).toBe(true);
+      expect(nearby.value).toBeGreaterThan(1e10);
+    }
+  });
+
+  it('recognizes exact radian poles and distinguishes nearby representable radians', () => {
+    expectCalculatorError('1 / cos(pi / 2)', 'radians');
+    expectCalculatorError('tan(5 * pi / 2)', 'radians');
+
+    const nearby = evaluateCalculator('tan(pi / 2 - 1e-12)', 'radians');
+    expect(nearby.ok).toBe(true);
+    if (nearby.ok) {
+      expect(Number.isFinite(nearby.value)).toBe(true);
+      expect(nearby.value).toBeGreaterThan(1e11);
     }
   });
 

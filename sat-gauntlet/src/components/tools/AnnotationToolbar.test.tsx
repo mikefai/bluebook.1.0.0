@@ -45,8 +45,16 @@ function selectTextRange(root: HTMLElement, start: number, end: number): void {
   selection?.addRange(range);
 }
 
-function AnnotationHarness(): JSX.Element {
-  const [highlights, setHighlights] = useState<readonly HighlightRange[]>([]);
+interface AnnotationHarnessProps {
+  readonly initialHighlights?: readonly HighlightRange[];
+  readonly includeNotesControl?: boolean;
+}
+
+function AnnotationHarness({
+  initialHighlights = [],
+  includeNotesControl = false,
+}: AnnotationHarnessProps): JSX.Element {
+  const [highlights, setHighlights] = useState<readonly HighlightRange[]>(initialHighlights);
   return (
     <>
       <AnnotationToolbar
@@ -55,6 +63,7 @@ function AnnotationHarness(): JSX.Element {
         onHighlightsChange={setHighlights}
       />
       <output data-testid="serialized-highlights">{JSON.stringify(highlights)}</output>
+      {includeNotesControl && <textarea aria-label="Notes" />}
     </>
   );
 }
@@ -147,6 +156,97 @@ describe('AnnotationToolbar', () => {
     await user.click(screen.getByRole('button', { name: /clear highlights/i }));
     expect(screen.getByTestId('serialized-highlights')).toHaveTextContent('[]');
     expect(passage.textContent).toBe(PASSAGE);
+  });
+
+  it('tracks backward and touch-style selections across existing marks without mouseup', async () => {
+    const user = userEvent.setup();
+    const first = {
+      start: PASSAGE.indexOf('brown fox jumps'),
+      end: PASSAGE.indexOf('brown fox jumps') + 'brown fox jumps'.length,
+      text: 'brown fox jumps',
+    };
+    const secondStart = PASSAGE.indexOf('fox jumps over');
+    const secondEnd = secondStart + 'fox jumps over'.length;
+    const { container } = render(<AnnotationHarness initialHighlights={[first]} />);
+    const passage = container.querySelector('.annotation-passage') as HTMLElement;
+    const walker = document.createTreeWalker(passage, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    const pointAt = (offset: number): { readonly node: Text; readonly offset: number } => {
+      let position = 0;
+      for (const node of nodes) {
+        if (offset <= position + node.length) return { node, offset: offset - position };
+        position += node.length;
+      }
+      throw new RangeError(`Text offset ${offset} is outside the passage`);
+    };
+    const start = pointAt(secondStart);
+    const end = pointAt(secondEnd);
+    const nativeSelection = document.getSelection();
+    if (!nativeSelection?.setBaseAndExtent) throw new Error('Backward Selection API is required');
+
+    act(() => {
+      nativeSelection.setBaseAndExtent(end.node, end.offset, start.node, start.offset);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const highlightButton = screen.getByRole('button', { name: /highlight selection/i });
+    expect(highlightButton).toBeEnabled();
+    expect(passage).toHaveAttribute('tabindex', '0');
+    expect(screen.getByText(/shift.*arrow keys/i)).toBeVisible();
+    await user.click(highlightButton);
+
+    expect(JSON.parse(screen.getByTestId('serialized-highlights').textContent ?? '[]')).toEqual([
+      first,
+      { start: secondStart, end: secondEnd, text: 'fox jumps over' },
+    ]);
+  });
+
+  it('lets keyboard users select and apply passage text with Shift and arrow keys', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<AnnotationHarness />);
+    const passage = container.querySelector('.annotation-passage') as HTMLElement;
+    passage.focus();
+
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    const highlightButton = screen.getByRole('button', { name: /highlight selection/i });
+    expect(highlightButton).toBeEnabled();
+    await user.click(highlightButton);
+
+    expect(JSON.parse(screen.getByTestId('serialized-highlights').textContent ?? '[]')).toEqual([
+      { start: 0, end: 1, text: 'T' },
+    ]);
+  });
+
+  it('clears a selected range when selection moves to Notes or outside the passage', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <AnnotationHarness includeNotesControl />
+        <p data-testid="outside-selection">This text is outside the passage.</p>
+      </>,
+    );
+    const passage = container.querySelector('.annotation-passage') as HTMLElement;
+    const highlightButton = screen.getByRole('button', { name: /highlight selection/i });
+    const start = PASSAGE.indexOf('quick brown');
+    act(() => {
+      selectTextRange(passage, start, start + 'quick brown'.length);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    expect(highlightButton).toBeEnabled();
+
+    await user.click(screen.getByRole('textbox', { name: /notes/i }));
+    act(() => {
+      document.getSelection()?.removeAllRanges();
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    expect(highlightButton).toBeDisabled();
+
+    act(() => {
+      selectTextRange(screen.getByTestId('outside-selection'), 0, 4);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    expect(highlightButton).toBeDisabled();
+    expect(screen.getByTestId('serialized-highlights')).toHaveTextContent('[]');
   });
 
   it('offers calculator and Math reference controls only while a Math module is active', () => {
