@@ -105,6 +105,22 @@ describe('evaluateCalculator', () => {
     }
   });
 
+  it.each([
+    { name: 'sin', angle: 1e16 },
+    { name: 'tan', angle: 10000000000000002 },
+  ] as const)('uses native $name for ordinary radian input $angle', ({ name, angle }) => {
+    const result = evaluateCalculator(`${name}(${angle})`, 'radians');
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value).toBe(Math[name](angle));
+  });
+
+  it('recognizes exact signed and periodic symbolic multiples of pi over two', () => {
+    expectCalculatorError('tan(11 * pi / 2)', 'radians');
+    expectCalculatorError('tan(-3 * pi / 2)', 'radians');
+    expectCalculatorValue('sin((11 * pi + 2 * pi) / 2)', 1, 'radians');
+    expectCalculatorValue('sin(-7 * pi / 2)', 1, 'radians');
+  });
+
   it('treats script-like input as invalid data without running it', () => {
     Reflect.deleteProperty(globalThis, PROBE_KEY);
     const expression = `globalThis.${PROBE_KEY} = 31`;

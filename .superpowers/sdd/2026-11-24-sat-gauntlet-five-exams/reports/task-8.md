@@ -46,6 +46,24 @@ No unresolved Task 8 concerns. Browser E2E and visual checks were not run; the p
 - GREEN: `npm run guard:current` — all 19 protected root files unchanged.
 - GREEN: `git diff --check` and `git diff --cached --check` — passed.
 
+## Fix round 3: symbolic radian quadrant precision
+
+- Added regressions for ordinary numeric `sin(1e16)` and `tan(10000000000000002)` matching native `Math` results, plus exact `tan(11 * pi / 2)`, signed `tan(-3 * pi / 2)`, and periodic symbolic expressions. Existing `pi / 2` boundary cases remain covered.
+- The parser now carries bounded exact rational and π-multiple metadata alongside each numeric value. Signs, addition, subtraction, multiplication, division, bounded integer powers, and exact rational square roots preserve that metadata where the result remains provably rational or a rational multiple of π. Radian trig resolves an exact quadrant only from this symbolic metadata; ordinary numeric radians go directly to native `Math.sin`, `Math.cos`, or `Math.tan`.
+- The symbolic coefficient is kept within safe-integer numerator/denominator bounds. Existing expression length, token count, nesting, parser grammar, and exact degree handling remain in place.
+
+### Red-to-green evidence
+
+- RED: `npm run test:run -- src/components/tools/CalculatorPanel.test.tsx -t "ordinary numeric input|symbolic multiples"` — exit 1; 1 file, 2 tests failed. `sin(1e16)` returned `0` instead of native `0.7796880066069788`; symbolic `tan(11 * pi / 2)` was treated as finite rather than an exact pole.
+- GREEN: `npm run test:run -- src/components/tools/CalculatorPanel.test.tsx` — 1 file, 12 tests passed.
+- GREEN: `npm run test:run -- src/components/tools` — 4 files, 23 tests passed.
+- GREEN: `npm run test:run` — 18 files, 215 tests passed.
+- GREEN: `npm run typecheck` — passed.
+- GREEN: `npm run build` — passed; Vite transformed 38 modules.
+- GREEN: `rg -n 'eval\(|new Function' src` safety scan — no matches under `sat-gauntlet/src`.
+- GREEN: `npm run guard:current` — all 19 protected root files unchanged.
+- GREEN: `git diff --check` — passed.
+
 ## Fix round 2: repeated keyboard highlighting and trigonometric precision
 
 - Added a no-pointer keyboard workflow test that applies two separate highlights with Tab, Shift+Arrow, Shift+Tab, and Enter. The Highlight control now sits immediately before the passage in tab order. After applying a range, focus returns to the passage and the stored text offset remains the keyboard cursor, so a second selection can proceed from that point.
