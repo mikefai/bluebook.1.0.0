@@ -11,6 +11,8 @@ interface ExamCatalogProps {
   readonly history: readonly CompletedAttempt[];
   readonly activeSession: SessionState | null;
   readonly onChoose: (examId: ExamId, mode: SessionMode, intent: ExamSelectionIntent) => void;
+  readonly canReviewResults: boolean;
+  readonly onReviewResult: (examId: ExamId, attemptId: string) => void;
 }
 
 function bestAttemptByExam(
@@ -26,17 +28,32 @@ function bestAttemptByExam(
   return best;
 }
 
+function latestAttemptByExam(
+  history: readonly CompletedAttempt[],
+): ReadonlyMap<ExamId, CompletedAttempt> {
+  const latest = new Map<ExamId, CompletedAttempt>();
+  for (const attempt of history) {
+    const current = latest.get(attempt.examId);
+    if (!current || attempt.completedAtMs >= current.completedAtMs) latest.set(attempt.examId, attempt);
+  }
+  return latest;
+}
+
 export function ExamCatalog({
   summaries,
   history,
   activeSession,
+  canReviewResults,
   onChoose,
+  onReviewResult,
 }: ExamCatalogProps): JSX.Element {
   const [dialogExamId, setDialogExamId] = useState<ExamId | null>(null);
   const actionButtonRefs = useRef(new Map<ExamId, HTMLButtonElement>());
   const focusReturnExamId = useRef<ExamId | null>(null);
   const shouldRestoreFocus = useRef(false);
   const bestAttempts = bestAttemptByExam(history);
+  const latestAttempts = latestAttemptByExam(history);
+  const showReviewActions = activeSession === null && canReviewResults;
 
   useEffect(() => {
     if (dialogExamId === null && shouldRestoreFocus.current) {
@@ -76,6 +93,7 @@ export function ExamCatalog({
       <div className="exam-grid">
         {summaries.map((summary) => {
           const best = bestAttempts.get(summary.id);
+          const latest = latestAttempts.get(summary.id);
           const isActive = activeSession?.examId === summary.id;
           const headingId = `exam-card-title-${summary.id}`;
 
@@ -115,6 +133,15 @@ export function ExamCatalog({
               )}
 
               <div className="exam-card-actions">
+                {latest && showReviewActions && (
+                  <button
+                    className="button button-secondary review-result-button"
+                    type="button"
+                    onClick={() => onReviewResult(summary.id, latest.attemptId)}
+                  >
+                    Review latest completed attempt
+                  </button>
+                )}
                 {isActive && (
                   <button
                     ref={(button) => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { ExamCatalog, type ExamSelectionIntent } from '../components/catalog/ExamCatalog';
+import { ResultsView } from '../components/results/ResultsView';
 import { ExamRunner } from '../components/runner/ExamRunner';
 import { scoreAttempt } from '../domain/scoreAttempt';
 import type { AttemptResult, Exam, ExamId, ExamRepository } from '../domain/types';
@@ -121,6 +122,10 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   });
   const [notice, setNotice] = useState<string | null>(null);
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
+  const [selectedAttempt, setSelectedAttempt] = useState<{
+    readonly examId: ExamId;
+    readonly attemptId: string;
+  } | null>(null);
   const summaries = useMemo(() => repository.list(), [repository]);
 
   const invalidateRunnerGeneration = useCallback((): number => {
@@ -137,6 +142,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     durableRawRef.current = latest.raw;
     persistedRef.current = latest.state;
     setPersisted(latest.state);
+    setSelectedAttempt(null);
     const checkpointStorage = getBrowserSessionStorage();
     if (checkpointStorage) removeRunnerExitCheckpoint(checkpointStorage);
     if (exitRunner) {
@@ -262,6 +268,7 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     mode: SessionMode,
     intent: ExamSelectionIntent,
   ): void => {
+    setSelectedAttempt(null);
     const latest = readPersistedState(persistedRef.current, durableRawRef.current);
     const currentState = reconcile(latest);
     persistedRef.current = currentState;
@@ -327,6 +334,38 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       setActiveExam(exam);
       setNotice(null);
     });
+  };
+
+  const openCompletedResult = (examId: ExamId, attemptId: string): void => {
+    const latest = readPersistedState(persistedRef.current, durableRawRef.current);
+    if (!latest.canWrite || !latest.storage) {
+      setNotice('Saved results are unavailable while local storage cannot be read.');
+      return;
+    }
+    if (latest.state.activeSession !== null) {
+      adoptRead(latest);
+      setNotice('Finish or leave the active attempt before reviewing a completed result.');
+      return;
+    }
+
+    const attempt = latest.state.completedAttempts.find(
+      (item) => item.attemptId === attemptId && item.examId === examId,
+    );
+    if (!attempt) {
+      adoptRead(latest);
+      setNotice('That completed result is no longer in saved history.');
+      return;
+    }
+    const exam = repository.get(examId);
+    if (!exam || exam.id !== examId) {
+      adoptRead(latest);
+      setNotice(`Exam ${examId} content is not available for this saved result.`);
+      return;
+    }
+
+    adoptRead(latest);
+    setSelectedAttempt({ examId: attempt.examId, attemptId: attempt.attemptId });
+    setNotice(null);
   };
 
   const persistRunnerSession = (session: SessionState, generation: number): Promise<void> => {
@@ -448,6 +487,9 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
       invalidateRunnerGeneration();
       runnerIdentityRef.current = null;
       setActiveExam(null);
+      setSelectedAttempt(saveResult === 'saved'
+        ? { examId: attempt.examId, attemptId: attempt.attemptId }
+        : null);
       setNotice(saveResult === 'saved'
         ? `Exam ${completedSession.examId} completed. Your raw result is saved.`
         : `Exam ${completedSession.examId} completed. The result is available in this session but could not be saved to storage.`);
@@ -478,6 +520,9 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
     if (saveResult === 'failed') unsavedStateRef.current = { state: nextState, baseRaw: expectedRaw };
     persistedRef.current = nextState;
     setPersisted(nextState);
+    setSelectedAttempt(saveResult === 'saved'
+      ? { examId: session.examId, attemptId: session.attemptId }
+      : null);
     if (saveResult === 'failed') {
       setNotice(`Exam ${session.examId} completed. The result is available in this session but could not be saved to storage.`);
     }
@@ -543,6 +588,19 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
   const isRunnerActive = activeExam !== null &&
     activeSession?.examId === activeExam.id &&
     activeSession.attemptId === runnerIdentityRef.current?.attemptId;
+  const selectedResultAttempt = selectedAttempt !== null &&
+    activeSession === null &&
+    unsavedStateRef.current === null
+    ? persisted.completedAttempts.find((attempt) =>
+        attempt.attemptId === selectedAttempt.attemptId && attempt.examId === selectedAttempt.examId,
+      )
+    : undefined;
+  const selectedResultExam = selectedResultAttempt
+    ? repository.get(selectedResultAttempt.examId)
+    : undefined;
+  const resultsToShow = selectedResultAttempt && selectedResultExam?.id === selectedResultAttempt.examId
+    ? { attempt: selectedResultAttempt, exam: selectedResultExam }
+    : null;
 
   return (
     <main className="app-shell">
@@ -565,6 +623,15 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
         <p className="catalog-notice" role="status" aria-live="polite">
           Restoring the latest saved progress…
         </p>
+      ) : resultsToShow ? (
+        <ResultsView
+          exam={resultsToShow.exam}
+          result={resultsToShow.attempt.result}
+          onReturn={() => {
+            setSelectedAttempt(null);
+            setNotice(null);
+          }}
+        />
       ) : isRunnerActive && activeExam && activeSession ? (
         <ExamRunner
           key={`${activeExam.id}:${activeSession.attemptId}:${runnerGeneration}`}
@@ -581,7 +648,9 @@ export function AppShell({ repository }: AppShellProps): JSX.Element {
           summaries={summaries}
           history={persisted.completedAttempts}
           activeSession={persisted.activeSession}
+          canReviewResults={unsavedStateRef.current === null}
           onChoose={chooseExam}
+          onReviewResult={openCompletedResult}
         />
       )}
     </main>

@@ -113,7 +113,9 @@ describe('ExamCatalog', () => {
         summaries={repository.list()}
         history={history}
         activeSession={null}
+        canReviewResults={true}
         onChoose={vi.fn()}
+        onReviewResult={vi.fn()}
       />,
     );
 
@@ -127,6 +129,65 @@ describe('ExamCatalog', () => {
     expect(within(exam13).getByText(/72\s*\/\s*98/)).toBeVisible();
     expect(within(screen.getByRole('article', { name: /exam 12/i })).queryByText(/best raw/i))
       .not.toBeInTheDocument();
+  });
+
+  it('offers review for the latest completed attempt and passes its attempt identity', async () => {
+    const user = userEvent.setup();
+    const repository = fakeRepository();
+    const history = [
+      completedAttempt(11, 36, 29, 10),
+      completedAttempt(11, 42, 35, 20),
+      completedAttempt(11, 33, 30, 30),
+    ];
+    const onReviewResult = vi.fn();
+    render(
+      <ExamCatalog
+        summaries={repository.list()}
+        history={history}
+        activeSession={null}
+        canReviewResults={true}
+        onChoose={vi.fn()}
+        onReviewResult={onReviewResult}
+      />,
+    );
+
+    await user.click(within(screen.getByRole('article', { name: /exam 11/i }))
+      .getByRole('button', { name: /review latest completed attempt/i }));
+
+    expect(onReviewResult).toHaveBeenCalledExactlyOnceWith(11, 'exam-11-30');
+  });
+
+  it('hides completed answer-review actions while an attempt is active', () => {
+    const repository = fakeRepository();
+    const activeSession = createSession(11, 'practice', NOW_MS);
+    render(
+      <ExamCatalog
+        summaries={repository.list()}
+        history={[completedAttempt(11, 36, 29, 10)]}
+        activeSession={activeSession}
+        canReviewResults={true}
+        onChoose={vi.fn()}
+        onReviewResult={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /review latest completed attempt/i })).not.toBeInTheDocument();
+  });
+
+  it('hides completed result review when the in-memory history is not yet durable', () => {
+    const repository = fakeRepository();
+    render(
+      <ExamCatalog
+        summaries={repository.list()}
+        history={[completedAttempt(11, 36, 29, 10)]}
+        activeSession={null}
+        canReviewResults={false}
+        onChoose={vi.fn()}
+        onReviewResult={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /review latest completed attempt/i })).not.toBeInTheDocument();
   });
 
   it('offers Resume only for the active exam and resumes its saved session without restarting it', async () => {
