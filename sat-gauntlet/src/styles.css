@@ -814,10 +814,255 @@ h1 {
   font-size: clamp(1.45rem, 4vw, 2rem);
 }
 
+.runner-study-tools {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.annotation-toolbar {
+  display: grid;
+  min-width: 0;
+  gap: 0.7rem;
+}
+
+.annotation-controls,
+.math-tool-launchers,
+.tool-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.annotation-controls .button,
+.math-tool-launchers .button {
+  min-height: 2.5rem;
+  font-size: 0.88rem;
+}
+
+.annotation-passage {
+  user-select: text;
+}
+
+.passage-highlight {
+  border-radius: 0.12rem;
+  background: #fff0a8;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.annotation-highlight-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.annotation-highlight-list li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.5rem;
+  background: #fff9df;
+  color: #493d19;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.annotation-remove-button {
+  flex: 0 0 auto;
+  min-height: 2rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid #b5a775;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #443a20;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.annotation-remove-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.notes-panel {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #d8deea;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.notes-panel label {
+  color: #26344b;
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.notes-panel textarea {
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #9eacc1;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #182230;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.notes-panel textarea:disabled {
+  background: #f1f3f7;
+  color: #5c6879;
+}
+
+.math-tool-launchers {
+  justify-content: flex-start;
+}
+
+.tool-dialog {
+  width: min(100%, 42rem);
+  max-height: min(100%, 52rem);
+  overflow-y: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid #d7deeb;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem rgb(8 18 38 / 28%);
+}
+
+.tool-dialog h2 {
+  margin: 0;
+  color: #182a4b;
+  font-size: clamp(1.35rem, 4vw, 1.8rem);
+  line-height: 1.2;
+}
+
+.tool-dialog-description {
+  margin: 0.75rem 0 1rem;
+  color: #58667b;
+  line-height: 1.55;
+}
+
+.calculator-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 30rem;
+}
+
+.calculator-form label {
+  margin-top: 0.25rem;
+  color: #26344b;
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.calculator-form input,
+.calculator-form select {
+  min-height: 2.8rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #9eacc1;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #182230;
+  font: inherit;
+}
+
+.calculator-form input {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 1.05rem;
+}
+
+.calculator-form .button {
+  justify-self: start;
+  margin-top: 0.35rem;
+}
+
+.calculator-result {
+  display: block;
+  min-height: 2.8rem;
+  margin-top: 0.9rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #c8d3e3;
+  border-radius: 0.6rem;
+  background: #f5f7fb;
+  color: #24344f;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.calculator-result.is-error {
+  border-color: #d7aaaa;
+  background: #fff4f3;
+  color: #772d2d;
+}
+
+.tool-dialog-actions {
+  justify-content: flex-end;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e0e5ee;
+}
+
+.math-reference-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.math-reference-card {
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid #d8deea;
+  border-radius: 0.7rem;
+  background: #f8f9fc;
+}
+
+.math-reference-card h3 {
+  margin: 0 0 0.65rem;
+  color: #253c68;
+  font-size: 1rem;
+}
+
+.math-reference-card dl {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+}
+
+.math-reference-card dt {
+  color: #455570;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.math-reference-card dd {
+  margin: 0.15rem 0 0;
+  color: #182a4b;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .exam-runner button:focus-visible,
 .exam-runner input:focus-visible,
+.exam-runner textarea:focus-visible,
 .runner-modal-backdrop button:focus-visible,
 .runner-modal-backdrop input:focus-visible,
+.runner-modal-backdrop select:focus-visible,
+.runner-modal-backdrop textarea:focus-visible,
 .runner-modal-backdrop [tabindex="-1"]:focus-visible {
   outline: 3px solid #154b8b;
   outline-offset: 3px;
@@ -883,6 +1128,14 @@ h1 {
   }
 
   .review-drawer-actions > * {
+    flex: 1 1 9rem;
+  }
+
+  .math-reference-sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tool-dialog-actions > * {
     flex: 1 1 9rem;
   }
 }

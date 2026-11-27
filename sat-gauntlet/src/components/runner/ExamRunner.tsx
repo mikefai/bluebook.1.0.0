@@ -3,12 +3,17 @@ import { scoreAttempt } from '../../domain/scoreAttempt';
 import type { AttemptResult, ChoiceLetter, Exam, ModuleId, Question } from '../../domain/types';
 import {
   sessionReducer,
+  type HighlightRange,
   type ModuleStage,
   type SessionAction,
   type SessionMode,
   type SessionStage,
   type SessionState,
 } from '../../session/sessionReducer';
+import { AnnotationToolbar } from '../tools/AnnotationToolbar';
+import { CalculatorPanel } from '../tools/CalculatorPanel';
+import { MathReference } from '../tools/MathReference';
+import { NotesPanel } from '../tools/NotesPanel';
 import { RunnerHeader } from './RunnerHeader';
 import { QuestionPane } from './QuestionPane';
 import { ModuleNavigation } from './ModuleNavigation';
@@ -273,6 +278,39 @@ export function ExamRunner({
     });
   };
 
+  const setNote = (note: string): void => {
+    if (
+      isExiting ||
+      !question ||
+      !isModuleStage(session.stage) ||
+      session.submittedStages.includes(session.stage)
+    ) return;
+    if (expireAtUserBoundary() === null) return;
+    dispatch({
+      type: 'SET_NOTE',
+      stage: session.stage,
+      questionId: question.id,
+      note,
+    });
+  };
+
+  const setHighlights = (highlights: readonly HighlightRange[]): void => {
+    if (
+      isExiting ||
+      !question ||
+      question.section !== 'reading-writing' ||
+      !isModuleStage(session.stage) ||
+      session.submittedStages.includes(session.stage)
+    ) return;
+    if (expireAtUserBoundary() === null) return;
+    dispatch({
+      type: 'SET_HIGHLIGHTS',
+      stage: session.stage,
+      questionId: question.id,
+      highlights,
+    });
+  };
+
   const toggleFlag = (): void => {
     if (isExiting) return;
     if (expireAtUserBoundary() === null || !question || !isModuleStage(session.stage)) return;
@@ -421,6 +459,8 @@ export function ExamRunner({
   const activeModuleStage = session.stage as ModuleStage;
   const questionNumber = session.currentQuestionIndex + 1;
   const returnFocusRef = reviewButtonRef;
+  const toolEditingDisabled =
+    isExiting || !isModuleStage(session.stage) || session.submittedStages.includes(session.stage as ModuleStage);
 
   return (
     <section
@@ -452,7 +492,15 @@ export function ExamRunner({
           {question.section === 'reading-writing' && (
             <aside className="passage-pane" role="region" aria-label="Passage">
               <p className="section-eyebrow">Passage</p>
-              <p className="passage-copy">{question.passage}</p>
+              {question.passage.length > 0 && (
+                <AnnotationToolbar
+                  key={question.id}
+                  passage={question.passage}
+                  highlights={session.highlights[question.id] ?? []}
+                  onHighlightsChange={setHighlights}
+                  disabled={toolEditingDisabled}
+                />
+              )}
             </aside>
           )}
           <QuestionPane
@@ -472,6 +520,23 @@ export function ExamRunner({
         </div>
       ) : (
         <p className="runner-empty" role="alert">No question is available for {stageLabel(session.stage)}.</p>
+      )}
+
+      {question && (
+        <div className="runner-study-tools">
+          <NotesPanel
+            questionId={question.id}
+            note={session.notes[question.id] ?? ''}
+            onChange={setNote}
+            disabled={toolEditingDisabled}
+          />
+          {question.section === 'math' && (
+            <div className="math-tool-launchers" aria-label="Math tools">
+              <CalculatorPanel key={`calculator-${session.stage}`} disabled={isExiting} />
+              <MathReference key={`reference-${session.stage}`} disabled={isExiting} />
+            </div>
+          )}
+        </div>
       )}
 
       <ModuleNavigation
