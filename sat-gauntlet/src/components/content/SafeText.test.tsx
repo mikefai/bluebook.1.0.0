@@ -150,6 +150,35 @@ describe('SafeText', () => {
   });
 
   it.each([
+    ['$y = m x + b$', 'slope-intercept equation'],
+    ['$A = l w$', 'area equation'],
+    ['$d = r t$', 'distance equation'],
+    ['$F = m a$', 'force equation'],
+    ['$P = 2 l + 2 w$', 'perimeter equation'],
+    ['$f(x) = a (x-h)^2 + k$', 'function with a parenthesized implicit product'],
+    ['$3 x + 2 y = 7$', 'linear equation with spaced numeric coefficients'],
+    ['$m x + b$', 'implicit product and sum without an equality sign'],
+    ['$P = a b c$', 'three-factor implicit product in an equation'],
+    ['$2 x y$', 'numeric coefficient with two spaced variables'],
+    [`$${slash}theta = ${slash}omega t$`, 'TeX Greek variables with spaced multiplication'],
+  ])('renders spaced implicit products: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$a b c$', 'ambiguous three-letter sequence without math syntax'],
+    ['$A B C$', 'prose initials without math syntax'],
+    ['$M J Lee writes notes + examples$', 'initials and words alongside an operator'],
+  ])('keeps ambiguous prose sequences literal: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
+  });
+
+  it.each([
     ['$The answer is x + 2$', 'a prose lead-in before an expression'],
     ['$The total is 5 + 2$', 'a prose lead-in before numeric arithmetic'],
     ['$cost per unit + tax$', 'several prose identifiers with an operator'],

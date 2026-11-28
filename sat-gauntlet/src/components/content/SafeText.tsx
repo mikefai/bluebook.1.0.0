@@ -122,15 +122,23 @@ function isMathSyntaxBesideIdentifier(value: string, index: number, length: numb
   return isMathSyntax(value[before] ?? '') || isMathSyntax(value[after] ?? '');
 }
 
-function hasAdjacentIdentifiers(value: string): boolean {
+function hasAdjacentIdentifiers(value: string, allowImplicitMultiplication: boolean): boolean {
   const identifiers = Array.from(value.matchAll(/\p{L}+/gu));
   return identifiers.some(([identifier], index) => {
     const start = identifiers[index].index ?? 0;
     const end = start + identifier.length;
-    const nextStart = identifiers[index + 1]?.index;
-    if (nextStart === undefined) return false;
+    const nextMatch = identifiers[index + 1];
+    if (!nextMatch) return false;
+    const nextIdentifier = nextMatch[0];
+    const nextStart = nextMatch.index;
 
-    return /^\s+$/u.test(value.slice(end, nextStart));
+    if (!/^\s+$/u.test(value.slice(end, nextStart))) return false;
+
+    const isSingleLetterProduct =
+      allowImplicitMultiplication &&
+      Array.from(identifier).length === 1 &&
+      Array.from(nextIdentifier).length === 1;
+    return !isSingleLetterProduct;
   });
 }
 
@@ -149,7 +157,8 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
 
   const allowedMathCharacters = /^[\p{L}\p{N}\s.,+\-*/=<>^_()[\]{}]+$/u.test(remaining);
   if (!allowedMathCharacters || !/\p{L}/u.test(remaining)) return false;
-  if (hasAdjacentIdentifiers(remaining)) return false;
+  const hasSpacedNumericCoefficient = /\d+(?:\.\d+)?\s+\p{L}(?!\p{L})/u.test(remaining);
+  if (hasAdjacentIdentifiers(remaining, mathSyntax || hasSpacedNumericCoefficient)) return false;
 
   const identifiers = Array.from(remaining.matchAll(/\p{L}+/gu));
   const standaloneWords = identifiers.filter(([word], index, all) => {
@@ -163,7 +172,7 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
   if (/^\p{L}$/u.test(remaining)) return true;
   if (/^\d+(?:\.\d+)?\s*\p{L}+$/u.test(remaining)) return true;
   if (/^\p{L}+\s*\d+(?:\.\d+)?$/u.test(remaining)) return true;
-  return mathSyntax;
+  return mathSyntax || hasSpacedNumericCoefficient;
 }
 
 function splitText(text: string): readonly Segment[] {

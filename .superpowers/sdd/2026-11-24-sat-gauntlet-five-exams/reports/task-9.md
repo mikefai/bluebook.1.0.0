@@ -322,3 +322,51 @@ The failures reproduce the requested regressions: `$ab = cd$`, `$xy + z$`, `$pri
 ## Scope
 
 Only `sat-gauntlet/src/components/content/SafeText.tsx`, its focused test, and this report changed in this round.
+
+# Task 10 opening carryover — RED
+
+## Scope
+
+Added seven focused rendering cases to `SafeText.test.tsx` for the ledger's Task 9 carryover: five SAT formulas with spaced implicit multiplication, a function with a coefficient and parenthesized factor, and a linear equation with spaced numeric coefficients. The narrow selection also ran the existing named-variable operation, real-prose rejection, currency, and currency/formula order-safety cases. No production code changed.
+
+## RED check
+
+Command, run from `sat-gauntlet/` at `c06e1fe`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t "spaced implicit products|algebraic tokens with operator spacing|prose words plus an operator|prose with operators|price literal before a later|currency phrase literal|multiple prices around|ordinary currency ranges|ambiguous single-dollar|unmatched single-dollar|preserves order across multiple prices|formula after an escaped currency marker|balanced nested grouping and TeX braces after a currency amount"
+```
+
+Exact test summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  4 failed | 33 passed | 24 skipped (61)
+Exit code 1
+```
+
+The only failures were `$y = m x + b$`, `$A = l w$`, `$d = r t$`, and `$F = m a$`; each produced no MathML where one was expected. The perimeter equation, function/coefficient/parenthesized-product case, and spaced numeric-coefficient equation rendered. All 33 other selected assertions passed, including existing named-variable operations, prose sequences, and currency/formula pairing and ordering checks, including escaped currency and nested formulas.
+
+# Task 10 opening carryover — GREEN
+
+## Findings addressed
+
+- SafeText now accepts whitespace-separated single-letter factors when the candidate also has mathematical structure (an operator or grouping) or a spaced numeric coefficient. Multi-letter prose sequences still fail the adjacency guard, and bare sequences such as `$a b c$` remain literal without math syntax.
+- Regression coverage includes the five SAT formulas from the carryover, function/coefficient/group products, a no-equality sum, three factors in an equation, a spaced numeric coefficient, TeX Greek variables, prose initials/words, named-variable operations, currency pairing/order, malformed grouping, intervals, and denied links. Rendering still uses local KaTeX with trust disabled and preserves source on rejection.
+
+## Verification
+
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 68 tests.
+- Expanded Task 9 scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 147 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 307 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite reports the existing chunk-size advisory at 568.39 kB minified (171.19 kB gzip).
+- Production copy scan across AppShell, catalog, result components, SafeText, and styles, excluding tests — **PASS**, no prohibited raw-to-scaled score ranges, official-score wording, percentile, or prediction claims.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `SafeText.tsx`, its focused test, and this report changed for the carryover. The planned Task 10 authoring toolkit has not started.
