@@ -273,3 +273,52 @@ The failures showed the price opening dollar pairing with the formula's opening 
 ## Scope
 
 Only `src/components/content/SafeText.tsx`, its focused test, and this report changed in this round.
+
+# Task 9 fix round 5 — RED regressions
+
+## Scope
+
+Added boundary tests for compact and spaced algebra using both short and longer named variables; a currency amount before a spaced single-dollar formula; prose word sequences adjacent without mathematical operators; all four standard interval endpoint combinations; signed, infinite, and TeX endpoints; an interval nested inside a larger expression; and malformed or unclosed grouping around interval-like syntax. The tests also retain the round-four currency, exact-source, trust-denial, and source-order coverage.
+
+## RED check
+
+Command, run from `sat-gauntlet/` against `99de628`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t 'price literal before a later|algebraic tokens with operator spacing|prose with operators|standard interval notation|malformed interval grouping'
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  8 failed | 19 passed | 27 skipped (54)
+Exit code 1
+```
+
+The failures reproduce the requested regressions: `$ab = cd$`, `$xy + z$`, `$price + tax$`, and `$length + width$` were treated as prose; half-open and nested intervals were rejected by strict delimiter matching. The currency-before-spaced-formula case, compact named-variable algebra, and prose-without-math-structure boundaries also ran in this selection.
+
+# Task 9 fix round 5 — GREEN evidence
+
+## Findings addressed
+
+- Algebra classification accepts arbitrary-length identifiers when real mathematical operators or grouping connect the expression. It rejects adjacent word sequences separated only by whitespace, keeping prose such as `$The answer is x+2$` literal without an identifier-length rule or word allowlist. Compact and spaced named-variable equations and operations remain mathematical.
+- Group validation tracks commas at each open delimiter. It accepts mismatched `(`/`[` endpoints only when that level contains an interval comma, supporting `[a,b)`, `(a,b]`, `[a,b]`, and `(a,b)` while still rejecting mismatches without an interval comma, unclosed intervals, and extra closers. Nested groups and TeX-braced, signed, and infinite endpoints remain supported.
+- The renderer continues to preserve exact source on rejected or invalid TeX, leaves KaTeX trust disabled, and renders denied links inert.
+
+## Verification
+
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 54 tests.
+- Expanded Task 9 regression scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 133 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 293 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; KaTeX remains bundled locally. Vite reports its chunk-size advisory at 568.24 kB minified (171.14 kB gzip).
+- Production copy scan across AppShell, catalog, SafeText, result components, and styles — **PASS**, no prohibited raw-to-scaled score ranges, official-score wording, percentile, or prediction claims.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `sat-gauntlet/src/components/content/SafeText.tsx`, its focused test, and this report changed in this round.

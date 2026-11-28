@@ -59,6 +59,7 @@ describe('SafeText', () => {
     [`It costs $5 to solve ${slash}[x^2+1${slash}].`, 'bracket'],
     ['It costs $5 to solve $$x^2+1$$.', 'display dollar'],
     ['It costs $5 to solve $x^2+1$.', 'single dollar'],
+    ['It costs $5 to solve $x + y$.', 'spaced single dollar'],
   ])('keeps a price literal before a later %s formula (%s)', (source) => {
     const { container } = render(<SafeText text={source} />);
 
@@ -129,6 +130,58 @@ describe('SafeText', () => {
     const { container } = render(<SafeText text={source} />);
 
     expect(renderedContentOrder(container)).toEqual([`It costs ${slash}$5 per item (`, '[math]', ').']);
+  });
+
+  it.each([
+    ['$ab = cd$', 'spaced multi-letter equation'],
+    ['$xy + z$', 'spaced product and sum'],
+    ['$x - y$', 'spaced subtraction'],
+    ['$2x + 3y$', 'spaced implicit products'],
+    ['$price + tax$', 'spaced named-variable sum'],
+    ['$price+tax$', 'compact named-variable sum'],
+    ['$cost/tax$', 'compact named-variable ratio'],
+    ['$length + width$', 'two long named variables'],
+    ['$revenue=price*quantity$', 'compact multi-variable equation'],
+    [`$x = ${slash}frac{a}{b}$`, 'TeX equation'],
+  ])('renders algebraic tokens with operator spacing: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$The answer is x + 2$', 'a prose lead-in before an expression'],
+    ['$The total is 5 + 2$', 'a prose lead-in before numeric arithmetic'],
+    ['$cost per unit + tax$', 'several prose identifiers with an operator'],
+  ])('keeps prose with operators literal: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
+  });
+
+  it.each([
+    ['$x \\in [0,1)$', 'left-closed, right-open interval'],
+    ['$x \\in (0,1]$', 'left-open, right-closed interval'],
+    ['$x \\in [0,1]$', 'closed interval'],
+    ['$x \\in (0,1)$', 'open interval'],
+    [`$x \\in [-${slash}infty, ${slash}frac{1}{2})$`, 'signed, infinite, and TeX endpoints'],
+    [`$f(\\left[${slash}frac{1}{2}, ${slash}sqrt{2}\\right)) + y$`, 'interval nested in an expression'],
+  ])('renders standard interval notation: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$x+[y/2)$', 'a mismatched group without an interval comma'],
+    ['$x \\in [0,1$', 'an unclosed interval'],
+    ['$x+([a,b))]$', 'an extra close after a nested interval'],
+  ])('keeps malformed interval grouping literal: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
   });
 
   it('preserves order across multiple prices and formulas', () => {

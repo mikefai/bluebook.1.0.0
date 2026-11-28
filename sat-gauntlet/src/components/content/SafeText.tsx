@@ -68,30 +68,70 @@ function findClosing(text: string, from: number, delimiter: Delimiter): number {
 }
 
 function hasBalancedGrouping(value: string): boolean {
-  const closingToOpening: Readonly<Record<string, string>> = {
-    ')': '(',
-    ']': '[',
-    '}': '{',
-  };
   const openings = new Set(['(', '[', '{']);
-  const stack: string[] = [];
+  const stack: Array<{ readonly opening: string; hasIntervalComma: boolean }> = [];
 
   for (let index = 0; index < value.length; index += 1) {
     if (isEscapedAt(value, index)) continue;
 
     const character = value[index];
     if (openings.has(character)) {
-      stack.push(character);
+      stack.push({ opening: character, hasIntervalComma: false });
       continue;
     }
 
-    const expectedOpening = closingToOpening[character];
-    if (expectedOpening) {
-      if (stack.pop() !== expectedOpening) return false;
+    if (character === ',') {
+      const current = stack.at(-1);
+      if (current?.opening === '(' || current?.opening === '[') current.hasIntervalComma = true;
+      continue;
+    }
+
+    if (character === ')' || character === ']' || character === '}') {
+      const current = stack.at(-1);
+      if (!current) return false;
+
+      const matchingOpening = character === ')' ? '(' : character === ']' ? '[' : '{';
+      if (current.opening === matchingOpening) {
+        stack.pop();
+        continue;
+      }
+
+      const isHalfOpenInterval =
+        current.hasIntervalComma &&
+        (current.opening === '(' || current.opening === '[') &&
+        (character === ')' || character === ']');
+      if (!isHalfOpenInterval) return false;
+      stack.pop();
     }
   }
 
   return stack.length === 0;
+}
+
+function isMathSyntax(character: string): boolean {
+  return /[+\-*/=<>^_()[\]{}]/u.test(character);
+}
+
+function isMathSyntaxBesideIdentifier(value: string, index: number, length: number): boolean {
+  let before = index - 1;
+  while (before >= 0 && /\s/u.test(value[before])) before -= 1;
+
+  let after = index + length;
+  while (after < value.length && /\s/u.test(value[after])) after += 1;
+
+  return isMathSyntax(value[before] ?? '') || isMathSyntax(value[after] ?? '');
+}
+
+function hasAdjacentIdentifiers(value: string): boolean {
+  const identifiers = Array.from(value.matchAll(/\p{L}+/gu));
+  return identifiers.some(([identifier], index) => {
+    const start = identifiers[index].index ?? 0;
+    const end = start + identifier.length;
+    const nextStart = identifiers[index + 1]?.index;
+    if (nextStart === undefined) return false;
+
+    return /^\s+$/u.test(value.slice(end, nextStart));
+  });
 }
 
 function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
@@ -109,15 +149,15 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
 
   const allowedMathCharacters = /^[\p{L}\p{N}\s.,+\-*/=<>^_()[\]{}]+$/u.test(remaining);
   if (!allowedMathCharacters || !/\p{L}/u.test(remaining)) return false;
+  if (hasAdjacentIdentifiers(remaining)) return false;
 
   const identifiers = Array.from(remaining.matchAll(/\p{L}+/gu));
   const standaloneWords = identifiers.filter(([word], index, all) => {
     if (Array.from(word).length <= 1) return false;
     const start = all[index].index ?? 0;
-    const before = remaining[start - 1] ?? '';
-    const after = remaining[start + word.length] ?? '';
-    return !/[+\-*/=<>^_()[\]{}]/u.test(before) && !/[+\-*/=<>^_()[\]{}]/u.test(after);
+    return !isMathSyntaxBesideIdentifier(remaining, start, word.length);
   });
+
   if (standaloneWords.length > 0 && identifiers.length > 1) return false;
 
   if (/^\p{L}$/u.test(remaining)) return true;
