@@ -49,6 +49,13 @@ function findOpening(text: string, from: number): { readonly index: number; read
 
 function findClosing(text: string, from: number, delimiter: Delimiter): number {
   for (let index = from; index <= text.length - delimiter.close.length; index += 1) {
+    if (
+      delimiter.open === '$' &&
+      !isEscapedAt(text, index) &&
+      (text.startsWith('$$', index) || text.startsWith('\\(', index) || text.startsWith('\\[', index))
+    ) {
+      return -1;
+    }
     if (!isEscapedAt(text, index) && text.startsWith(delimiter.close, index)) {
       if (
         delimiter.close === '$' &&
@@ -64,15 +71,22 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
   const candidate = value.trim();
   if (!candidate || candidate.includes('$') || /\d/u.test(suffix[0] ?? '')) return false;
 
-  const commands = /\\[A-Za-z]+/u.test(candidate);
-  if (commands) {
-    if (/\\text\s*\{[^}]*[A-Za-z]{2,}/u.test(candidate)) return false;
-    return true;
-  }
+  const textCommands = /\\text\s*\{[^{}]*\}/gu;
+  const withoutText = candidate.replace(textCommands, '');
+  const hasOtherTexCommand = /\\(?!text\b)[A-Za-z]+/u.test(candidate);
+  if (hasOtherTexCommand) return true;
 
-  const variables = candidate.match(/\p{L}+/gu) ?? [];
-  if (variables.length === 0 || variables.some((variable) => Array.from(variable).length !== 1)) return false;
-  return /[+\-*/=<>^_]/u.test(candidate) || (variables.length === 1 && candidate === variables[0]);
+  const mathSyntax = /[+\-*/=<>^_()[\]{}]/u.test(withoutText);
+  const remaining = withoutText.trim();
+  if (!remaining) return false;
+
+  const allowedMathCharacters = /^[\p{L}\p{N}\s.,+\-*/=<>^_()[\]{}]+$/u.test(remaining);
+  if (!allowedMathCharacters || !/\p{L}/u.test(remaining)) return false;
+
+  if (/^\p{L}$/u.test(remaining)) return true;
+  if (/^\d+(?:\.\d+)?\s*\p{L}+$/u.test(remaining)) return true;
+  if (/^\p{L}+\s*\d+(?:\.\d+)?$/u.test(remaining)) return true;
+  return mathSyntax;
 }
 
 function splitText(text: string): readonly Segment[] {
@@ -90,6 +104,11 @@ function splitText(text: string): readonly Segment[] {
     const bodyStart = opening.index + opening.delimiter.open.length;
     const closingIndex = findClosing(text, bodyStart, opening.delimiter);
     if (closingIndex < 0) {
+      if (opening.delimiter.open === '$') {
+        segments.push({ kind: 'text', value: '$' });
+        cursor = opening.index + 1;
+        continue;
+      }
       segments.push({ kind: 'text', value: text.slice(opening.index) });
       break;
     }
@@ -100,6 +119,11 @@ function splitText(text: string): readonly Segment[] {
       value.trim().length === 0 ||
       (opening.delimiter.open === '$' && !isUnambiguousSingleDollarMath(value, text.slice(closingIndex + 1)))
     ) {
+      if (opening.delimiter.open === '$') {
+        segments.push({ kind: 'text', value: '$' });
+        cursor = opening.index + 1;
+        continue;
+      }
       segments.push({ kind: 'text', value: source });
     } else {
       segments.push({

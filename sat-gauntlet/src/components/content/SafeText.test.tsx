@@ -6,6 +6,24 @@ const slash = String.fromCharCode(92);
 
 afterEach(() => cleanup());
 
+function renderedContentOrder(container: HTMLElement): readonly string[] {
+  const root = container.querySelector('.safe-text');
+  if (!root) return [];
+
+  const parts: string[] = [];
+  for (const child of Array.from(root.children)) {
+    if (child.classList.contains('safe-math')) {
+      parts.push('[math]');
+      continue;
+    }
+
+    const value = child.textContent ?? '';
+    if (parts.length === 0 || parts.at(-1) === '[math]') parts.push(value);
+    else parts[parts.length - 1] += value;
+  }
+  return parts;
+}
+
 describe('SafeText', () => {
   it('keeps ordinary currency ranges as literal text', () => {
     const sources = [
@@ -34,6 +52,59 @@ describe('SafeText', () => {
     );
 
     expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(2);
+  });
+
+  it.each([
+    [`It costs $5 to solve ${slash}(x^2+1${slash}).`, 'paren'],
+    [`It costs $5 to solve ${slash}[x^2+1${slash}].`, 'bracket'],
+    ['It costs $5 to solve $$x^2+1$$.', 'display dollar'],
+    ['It costs $5 to solve $x^2+1$.', 'single dollar'],
+  ])('keeps a price literal before a later %s formula (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toContain('It costs $5 to solve');
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(renderedContentOrder(container)).toEqual(['It costs $5 to solve ', '[math]', '.']);
+  });
+
+  it('preserves order across multiple prices and formulas', () => {
+    const source = `Price $5, then $10; solve ${slash}(x${slash}), pay $20, then $$y^2$$, and use $xy+2$.`;
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(3);
+    expect(renderedContentOrder(container)).toEqual([
+      'Price $5, then $10; solve ',
+      '[math]',
+      ', pay $20, then ',
+      '[math]',
+      ', and use ',
+      '[math]',
+      '.',
+    ]);
+  });
+
+  it.each([
+    ['$f(x)$', 'function notation'],
+    ['$2x$', 'number-variable product'],
+    ['$xy+2$', 'multi-letter variable with an operator'],
+    [`$x=${slash}text{constant}$`, 'equation with text'],
+    ['$x + y$', 'spaced sum'],
+  ])('renders clearly mathematical single-dollar %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$10$', 'numeric-only pair'],
+    ['$10–$20', 'currency range'],
+    ['$5 and $10', 'currency amounts in prose'],
+    [`${slash}$5 and ${slash}$10`, 'escaped currency signs'],
+  ])('preserves ambiguous single-dollar %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
   });
 
   it('keeps unmatched single-dollar delimiters as literal text', () => {
