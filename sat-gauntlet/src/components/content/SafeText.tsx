@@ -67,9 +67,36 @@ function findClosing(text: string, from: number, delimiter: Delimiter): number {
   return -1;
 }
 
+function hasBalancedGrouping(value: string): boolean {
+  const closingToOpening: Readonly<Record<string, string>> = {
+    ')': '(',
+    ']': '[',
+    '}': '{',
+  };
+  const openings = new Set(['(', '[', '{']);
+  const stack: string[] = [];
+
+  for (let index = 0; index < value.length; index += 1) {
+    if (isEscapedAt(value, index)) continue;
+
+    const character = value[index];
+    if (openings.has(character)) {
+      stack.push(character);
+      continue;
+    }
+
+    const expectedOpening = closingToOpening[character];
+    if (expectedOpening) {
+      if (stack.pop() !== expectedOpening) return false;
+    }
+  }
+
+  return stack.length === 0;
+}
+
 function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
   const candidate = value.trim();
-  if (!candidate || candidate.includes('$') || /\d/u.test(suffix[0] ?? '')) return false;
+  if (!candidate || candidate.includes('$') || !hasBalancedGrouping(candidate) || /\d/u.test(suffix[0] ?? '')) return false;
 
   const textCommands = /\\text\s*\{[^{}]*\}/gu;
   const withoutText = candidate.replace(textCommands, '');
@@ -82,6 +109,16 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
 
   const allowedMathCharacters = /^[\p{L}\p{N}\s.,+\-*/=<>^_()[\]{}]+$/u.test(remaining);
   if (!allowedMathCharacters || !/\p{L}/u.test(remaining)) return false;
+
+  const identifiers = Array.from(remaining.matchAll(/\p{L}+/gu));
+  const standaloneWords = identifiers.filter(([word], index, all) => {
+    if (Array.from(word).length <= 1) return false;
+    const start = all[index].index ?? 0;
+    const before = remaining[start - 1] ?? '';
+    const after = remaining[start + word.length] ?? '';
+    return !/[+\-*/=<>^_()[\]{}]/u.test(before) && !/[+\-*/=<>^_()[\]{}]/u.test(after);
+  });
+  if (standaloneWords.length > 0 && identifiers.length > 1) return false;
 
   if (/^\p{L}$/u.test(remaining)) return true;
   if (/^\d+(?:\.\d+)?\s*\p{L}+$/u.test(remaining)) return true;

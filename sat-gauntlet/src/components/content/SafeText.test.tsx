@@ -67,6 +67,70 @@ describe('SafeText', () => {
     expect(renderedContentOrder(container)).toEqual(['It costs $5 to solve ', '[math]', '.']);
   });
 
+  it('keeps a currency phrase literal and resumes at the later single-dollar formula', () => {
+    const source = 'It costs $5 per item ($x+2$).';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(renderedContentOrder(container)).toEqual(['It costs $5 per item (', '[math]', ').']);
+    expect(container.querySelector('.katex-mathml math')?.textContent).toContain('x+2');
+  });
+
+  it('preserves multiple prices around parenthesized and bracketed formulas', () => {
+    const source = 'Prices are $5, $10, and $15 today ($x+2$), then [$x+[y/2]$].';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(2);
+    expect(renderedContentOrder(container)).toEqual([
+      'Prices are $5, $10, and $15 today (',
+      '[math]',
+      '), then [',
+      '[math]',
+      '].',
+    ]);
+  });
+
+  it.each([
+    ['$x+(y/2$', 'unclosed parenthesis'],
+    ['$x+(y/2]$', 'mismatched nested grouping'],
+    [`$x+${slash}frac{y}{2$`, 'unclosed TeX brace'],
+  ])('keeps structurally unbalanced %s literal (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
+  });
+
+  it('does not treat prose words plus an operator as single-dollar math', () => {
+    const source = '$The answer is x+2$';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
+  });
+
+  it('renders balanced nested grouping and TeX braces after a currency amount', () => {
+    const source = `Price $5; evaluate $f(x)$, $x+(y/(z+1))$, and $x+${slash}frac{y}{2}$.`;
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(3);
+    expect(renderedContentOrder(container)).toEqual([
+      'Price $5; evaluate ',
+      '[math]',
+      ', ',
+      '[math]',
+      ', and ',
+      '[math]',
+      '.',
+    ]);
+  });
+
+  it('continues to render a formula after an escaped currency marker', () => {
+    const source = `It costs ${slash}$5 per item ($x+2$).`;
+    const { container } = render(<SafeText text={source} />);
+
+    expect(renderedContentOrder(container)).toEqual([`It costs ${slash}$5 per item (`, '[math]', ').']);
+  });
+
   it('preserves order across multiple prices and formulas', () => {
     const source = `Price $5, then $10; solve ${slash}(x${slash}), pay $20, then $$y^2$$, and use $xy+2$.`;
     const { container } = render(<SafeText text={source} />);

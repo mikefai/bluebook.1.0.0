@@ -1,0 +1,275 @@
+# Task 9 RED — Raw diagnostics and completed-answer review
+
+## Test scope
+
+Added `sat-gauntlet/src/components/results/ResultsView.test.tsx` only. The suite covers zero, partial (41/54 Reading and Writing; 32/44 Math), and perfect raw results; all eight domains and fixture skills; omitted counts; descriptive pacing boundaries (positive times below 15 seconds are rushed, 15–299 seconds are steady, and 300 seconds or more are stalled; zero/absent timing is unrecorded); correct, incorrect, and omitted MC/SPR review; explanations and distractor rationales; KaTeX output with inert hostile prose/links; the return action; and AppShell hiding full answer review during an incomplete attempt.
+
+Fixtures use `validExam`, typed question fixtures, and `scoreAttempt`. No production code or styles were changed, and no commit was created.
+
+## RED check
+
+Command, run from `sat-gauntlet/`:
+
+```text
+npm run test:run -- src/components/results
+```
+
+Exact output:
+
+```text
+
+> sat-gauntlet-11-15@1.0.0 test:run
+> vitest run src/components/results
+
+
+ RUN  v5.1.1 C:/Users/MIKE/.codex/worktrees/sat-gauntlet-five-exams/WORKSTATION/sat-gauntlet
+
+ ❯ src/components/results/ResultsView.test.tsx (0 test)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/results/ResultsView.test.tsx [ src/components/results/ResultsView.test.tsx ]
+Error: Failed to resolve import "./ResultsView" from "src/components/results/ResultsView.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: C:/Users/MIKE/.codex/worktrees/sat-gauntlet-five-exams/WORKSTATION/sat-gauntlet/src/components/results/ResultsView.test.tsx:10:28
+  7  |  import { savePersistedState } from "../../storage/attemptStore";
+  8  |  import { validExam, validMathQuestion, validQuestion, validSprQuestion } from "../../test/fixtures";
+  9  |  import { ResultsView } from "./ResultsView";
+     |                               ^
+  10 |  var _jsxFileName = "C:/Users/MIKE/.codex/worktrees/sat-gauntlet-five-exams/WORKSTATION/sat-gauntlet/src/components/re...
+  11 |  import { jsxDEV as _jsxDEV } from "react/jsx-dev-runtime";
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  00:22:49
+   Duration  1.30s (environment 83%, setup 16%, worker 1%, transform 1%)
+```
+
+## GREEN evidence
+
+- Focused result and scorer check — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 17 tests.
+- AppShell, catalog, runner, and app integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 64 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; KaTeX and its fonts are bundled locally. Vite reports the generated 565.62 kB JavaScript chunk exceeds its 500 kB advisory threshold (170.17 kB gzip).
+- Full suite — `npm run test:run`: **PASS**, 19 files / 233 tests.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 files unchanged.
+- Production copy scan — no 200–800 / 400–1600 score ranges, “official score”, percentile, or prediction claims found in the results, renderer, shell, catalog, or stylesheet files.
+- `git diff --cached --check`: **PASS**. Staged scope is ten files: the four planned result components/test, AppShell and styles, plus SafeText and the existing catalog component/test. The catalog scope expansion adds a history action because the catalog previously had no way to open a completed answer review.
+
+## Concerns
+
+- Vite's chunk-size advisory is the only verification warning. The build succeeded and the math renderer remains offline/local; splitting the results/KaTeX bundle can be considered separately.
+- Results are opened only after re-reading local storage and matching both exam and attempt IDs. Review actions are hidden while an attempt is active or the current completed state is unsaved; missing exam content fails closed.
+- Commit: `9aae4f0` (`feat: add raw exam diagnostics`).
+
+# Task 9 fix round 1 — RED regressions
+
+## Scope
+
+Added regression coverage for source-preserving safe math rendering (currency, malformed delimiters, invalid TeX, denied benign/unsafe links, and valid formulas); all completed history review actions and selected-attempt dispatch; normal-completion and terminal-recovery identity collisions across exams; closing an open result after a relevant storage event when durable storage cannot be read; narrow-card wrapping for a 120-digit SPR response; keyboard entry/return focus and tab continuity; and suppressing distractor rationales on the keyed answer. No production implementation was changed before this RED run.
+
+## RED check
+
+Command, run from `sat-gauntlet/`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner
+```
+
+Exact summary:
+
+```text
+Test Files  4 failed | 1 passed (5)
+     Tests  12 failed | 70 passed (82)
+Exit code 1
+```
+
+The failures identify the intended existing gaps: SafeText currency/source fallback (4 assertions), catalog history button access, incorrect keyed-option rationale, missing response wrapping, route history/focus/storage behavior, and both normal and recovered cross-exam attempt-ID collisions. Remaining 70 checks passed; no unrelated failure was observed.
+
+# Task 9 fix round 1 — GREEN evidence
+
+## Findings addressed
+
+- SafeText now reserves unambiguous `\\(...\\)`, `\\[...\\]`, and `$$...$$` delimiters for math, renders ordinary text (including `$10–$20`) literally, and falls back to the exact delimited source on KaTeX errors or trust-sensitive commands. KaTeX remains bundled locally with `trust: false`; generated markup is only used for accepted KaTeX output.
+- Catalog history now renders a separate numbered Review action per completed attempt. AppShell opens the selected exam/attempt pair and restores focus to that exact action on return.
+- Normal finalization and terminal recovery now deduplicate by `(examId, attemptId)`.
+- An unreadable durable-state recheck on a relevant storage event immediately closes the open result view.
+- Answer-review rationale is suppressed for the keyed choice. Submitted response text has wrapping and minimum-width safeguards.
+- Results entry focuses the results heading; keyboard regression covers Enter activation, return focus, and next-tab continuity.
+
+## Verification
+
+- Regression scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 82 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 19 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 66 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 242 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**. Vite reports the 566.23 kB minified JavaScript chunk exceeds its 500 kB advisory threshold (170.40 kB gzip).
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- Production copy scan across AppShell, catalog, SafeText, result components, and styles — **PASS**, no prohibited raw-to-scaled score ranges, official-score wording, percentile, or prediction claims.
+- `git diff --check`: **PASS**.
+
+## Scope and concerns
+
+Changed production files are AppShell, ExamCatalog, SafeText, AnswerReview, ResultsView, and `src/styles.css`; coverage changed in ExamCatalog, ResultsView, and ExamRunner tests, with a new focused SafeText test. This is the authorized Task 9 scope plus the already ruled-in SafeText renderer and catalog history action. No Task 8 or protected root file changed. The only verification warning is Vite's chunk-size advisory. The response-wrap regression checks the actual stylesheet declarations; a native 360px visual confirmation remains for primary review.
+
+Commit: `2a1d001` (`fix: harden raw result review`). The working tree is clean for tracked files. Native 360px visual confirmation remains for primary review.
+
+# Task 9 fix round 2 — RED regressions
+
+## Scope
+
+Added focused tests for paired single-dollar variable/TeX rendering, ambiguous currency and numeric pairs, unmatched delimiters, invalid TeX and denied link fallback, and continued rendering of `$$...$$`, `\\(...\\)`, and `\\[...\\]`. Added direct catalog and persisted AppShell coverage for lone high/low surrogates, a replacement character, delimiter-like IDs, distinct button identities, correct history dispatch, and exact keyboard focus restoration. No production files were changed before this RED run.
+
+## RED check
+
+Command, run from `sat-gauntlet/`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx src/components/catalog/ExamCatalog.test.tsx src/components/results/ResultsView.test.tsx -t 'currency ranges|single-dollar|explicit math delimiters|arbitrary UTF-16|surrogate and delimiter-like'
+```
+
+Exact summary:
+
+```text
+Test Files  3 failed (3)
+     Tests  3 failed | 4 passed | 34 skipped (41)
+Exit code 1
+```
+
+The expected failures are single-dollar formulas not producing MathML and both catalog/AppShell surrogate attempts throwing `URIError: URI malformed` at `encodeURIComponent` in `reviewResultButtonId`.
+
+## Task 9 fix round 2 — GREEN evidence
+
+### Findings addressed
+
+- SafeText now considers paired single-dollar text math only when the inner expression is unambiguous (a variable/math expression or TeX command). Currency and numeric-looking pairs remain literal. Malformed delimiters, KaTeX parse failures, and trust-sensitive commands preserve the original source. `trust: false` remains enabled; generated KaTeX output is still the only HTML inserted, and ordinary content remains React text.
+- Catalog review action IDs now encode each UTF-16 code unit as fixed-width hexadecimal and include the source length. This avoids URI encoding exceptions for lone surrogates and prevents delimiter-like IDs from colliding. The persisted AppShell route returns to the exact activated history action; the new test also verifies keyboard continuation to the next history action.
+
+### Verification
+
+- Narrow round-two regressions — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/catalog/ExamCatalog.test.tsx src/components/results/ResultsView.test.tsx -t 'currency ranges|single-dollar|explicit math delimiters|arbitrary UTF-16|surrogate and delimiter-like'`: **PASS**, 3 files / 7 tests (34 skipped).
+- Expanded Task 9 regression scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 88 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 248 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; bundled KaTeX remains offline. Vite reports the generated 566.79 kB JavaScript chunk exceeds its 500 kB advisory threshold (170.66 kB gzip).
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 files unchanged.
+- Production copy scan — **PASS**, no 200–800 / 400–1600 raw-to-scaled score ranges, “official score”, percentile, or prediction language in production results, renderer, shell, catalog, or stylesheet files.
+- `git diff --check`: **PASS**.
+
+### Scope and concerns
+
+Round-two implementation changed only `src/components/content/SafeText.tsx` and `src/components/catalog/ExamCatalog.tsx`; focused regressions changed `SafeText.test.tsx`, `ExamCatalog.test.tsx`, and `ResultsView.test.tsx`. The first production-only scan was rerun with explicit production filenames after a broad directory scan also matched a negative-copy test assertion; the production-only scan passed. The only remaining verification warning is Vite's existing KaTeX-related chunk-size advisory. The round-one native 360 px visual confirmation is still for primary review.
+
+Commit: `c4f7de4` (`fix: support safe math and UTF-16 attempt IDs`).
+
+# Task 9 fix round 3 — RED regressions
+
+## Scope
+
+Expanded the SafeText tests for prices preceding each supported formula delimiter, multiple prices before and between formulas, mixed-content order, function notation, implicit multiplication, multi-letter variables with operators, equations with `\text`, numeric-only/currency-like pairs, and escaped dollar signs. The committed parser at `c4f7de4` was checked after correcting a missing close delimiter in the mixed-sequence fixture.
+
+## RED check
+
+Command, run from `sat-gauntlet/`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx
+```
+
+Exact summary against the committed parser:
+
+```text
+Test Files  1 failed (1)
+     Tests  9 failed | 14 passed (23)
+Exit code 1
+```
+
+The intended failures were all four price-before-formula cases, the mixed sequence, and `$f(x)$`, `$2x$`, `$xy+2$`, and `$x=\text{constant}$` rendering.
+
+# Task 9 fix round 3 — GREEN evidence
+
+## Findings addressed
+
+- Single-dollar scanning now stops before an intervening explicit `$$`, `\(...\)`, or `\[...\]` delimiter. When a single-dollar candidate is ambiguous or unmatched, the scanner emits only that dollar as text and resumes from the next character, so a later formula remains discoverable and text order is retained.
+- The conservative classifier now recognizes function notation, number-variable products, equations, and expressions containing ordinary math operators/grouping. Numeric-only pairs, currency-like pairs, escaped dollars, and prose fragments remain literal. Invalid TeX and trust-sensitive commands still preserve the original delimited source; KaTeX remains local with `trust: false`.
+
+## Verification
+
+- SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 23 tests.
+- Expanded Task 9 regression scope (prior 88-test scope plus round-three cases) — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 102 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 262 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; bundled KaTeX remains offline. Vite reports the generated 567.18 kB JavaScript chunk exceeds its 500 kB advisory threshold (170.75 kB gzip).
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 files unchanged.
+- Production copy scan — **PASS**, no 200–800 / 400–1600 raw-to-scaled score ranges, “official score”, percentile, or prediction language in production results, renderer, shell, catalog, or stylesheet files.
+- `git diff --check`: **PASS**.
+
+## Scope and concerns
+
+Only `src/components/content/SafeText.tsx` and its focused test changed in this round. The sole verification warning is Vite's existing KaTeX-related chunk-size advisory. Native 360 px visual confirmation remains for primary review.
+
+Commit: `25be798` (`fix: preserve formulas after currency text`).
+
+# Task 9 fix round 4 — RED regressions
+
+## Scope
+
+Added SafeText regressions for a price before an inline formula in parentheses, multiple prices before parenthesized and bracketed formulas, unclosed and mismatched grouping, an unclosed TeX brace, prose words mixed with an operator, balanced nested grouping and `\\frac` braces, and an escaped currency marker before a later formula. Assertions check the exact text/math segment order and confirm that malformed or prose candidates do not create KaTeX output.
+
+## RED check
+
+Command, run from `sat-gauntlet/` against `25be798`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t 'currency phrase|multiple prices around|structurally unbalanced|prose words plus|balanced nested|escaped currency marker'
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  5 failed | 3 passed | 23 skipped (31)
+Exit code 1
+```
+
+The failures showed the price opening dollar pairing with the formula's opening dollar, incorrect segmentation around multiple prices, unbalanced parentheses rendering as math, and prose words plus `+` rendering as math. The unclosed TeX brace and balanced TeX/nesting and escaped-currency cases also ran in this focused check.
+
+# Task 9 fix round 4 — GREEN evidence
+
+## Findings addressed
+
+- Single-dollar candidates are now rejected unless `()`, `[]`, and `{}` are properly nested and balanced, ignoring escaped grouping characters. A rejected candidate emits only its opening dollar and scanning resumes, so the later `$x+2$` is found and rendered.
+- The conservative classifier rejects multiword prose paired with an operator while preserving single identifiers, function notation, nested expressions, and TeX commands such as `\\frac`.
+- Source outside accepted math remains literal React text; KaTeX still runs locally with `trust: false`. Invalid and trust-denied TeX continues to fall back to its exact source, with no arbitrary HTML insertion.
+
+## Verification
+
+- SafeText focused — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 31 tests.
+- Expanded Task 9 regression scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 110 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 270 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite retains the existing chunk-size advisory at 567.67 kB minified (170.95 kB gzip).
+- Production copy scan across AppShell, catalog, SafeText, result components, and styles — **PASS**, no prohibited raw-to-scaled score ranges, official-score language, percentile, or prediction wording found.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `src/components/content/SafeText.tsx`, its focused test, and this report changed in this round.
