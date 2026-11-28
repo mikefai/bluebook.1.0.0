@@ -467,3 +467,52 @@ The failures were `$2(x)$`, `$3(xy)$`, `$(x)(y)$`, `$f (x)$`, and `$2.5(x)$`. Gr
 ## Scope
 
 Only `SafeText.tsx`, its focused test, and this report changed for fix round 2. The planned Task 10 authoring toolkit has not started.
+
+# Task 10 opening carryover — fix round 3 RED
+
+## Scope
+
+Added regressions for numeric, decimal, signed, nested, and expression function arguments; function calls with optional whitespace; numeric coefficients before functions; and U.S./U.K./EU parenthesized labels followed by superscript or variable formulas. Prior implicit-product, currency, prose-parenthetical, interval, malformed-group, and safety cases remain in the narrow selection. No production code changed before this RED run.
+
+## RED check
+
+Command, run from `sat-gauntlet/` at `1b515d1`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t "renders mathematical function arguments|keeps parenthesized country label|keeps currency plus an abbreviation literal|keeps initials and prose parentheses literal|renders grouped mathematical factors|renders spaced implicit products|renders algebraic tokens with operator spacing|preserves multiple prices|standard interval notation|malformed interval grouping"
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  15 failed | 60 passed | 38 skipped (113)
+Exit code 1
+```
+
+The failures were the six U.S./U.K./EU currency-label cases followed by `$^{a}$` or `$x$`, and nine function cases: `$f(2)$`, `$f(2.5)$`, `$f(g(x))$`, `$2f(x)$`, `$f (2)$`, `$f (2.5)$`, `$f (g(x))$`, `$2 f(x)$`, and `$2 f (x)$`. Signed and arithmetic-expression arguments passed the narrow selection.
+
+# Task 10 opening carryover — fix round 3 GREEN
+
+## Findings addressed
+
+- Function-call recognition now parses the complete call and validates its argument recursively as a numeric/variable atom, nested function, tuple, or explicit math expression. This covers signed and decimal arguments, nested calls, optional whitespace, and numeric coefficients before calls without treating a plain editorial word as a valid argument.
+- Numeric grouped products accept lowercase variable atoms, so uppercase country labels such as `(US)`, `(UK)`, and `(EU)` no longer make a currency candidate mathematical. Rejected dollar candidates continue scanning at the next delimiter, preserving a following superscript or variable formula in order.
+- The original 94 SafeText cases remain, with added function and parenthesized-country-label regressions. Local KaTeX and `trust: false` remain unchanged.
+
+## Verification
+
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 113 tests.
+- Expanded Task 9 scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 192 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 352 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite reports the existing chunk-size advisory at 569.73 kB minified (171.56 kB gzip).
+- Production copy scan across AppShell, catalog, result components, SafeText, and styles, excluding tests — **PASS**, no prohibited raw-to-scaled score ranges, official-score wording, percentile, or prediction claims.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `SafeText.tsx`, its focused test, and this report changed for fix round 3. The controller ledger `progress.md` was left untouched, and the planned Task 10 authoring toolkit has not started.

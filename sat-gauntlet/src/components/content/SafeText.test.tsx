@@ -154,6 +154,27 @@ describe('SafeText', () => {
   });
 
   it.each([
+    ['The fee was $5 (US)$^{a}$ per item.', 'US', 'a'],
+    ['The fee was $5 (UK)$^{a}$ per item.', 'UK', 'a'],
+    ['The fee was $5 (EU)$^{a}$ per item.', 'EU', 'a'],
+    ['The fee was $5 (US)$x$ per item.', 'US', 'x'],
+    ['The fee was $5 (UK)$x$ per item.', 'UK', 'x'],
+    ['The fee was $5 (EU)$x$ per item.', 'EU', 'x'],
+  ])('keeps parenthesized country label and resumes at formula: %s (%s)', (source, _country, formula) => {
+    const { container } = render(<SafeText text={source} />);
+    const formulaOpen = source.indexOf('$', source.indexOf('$') + 1);
+    const formulaClose = source.indexOf('$', formulaOpen + 1);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(renderedContentOrder(container)).toEqual([
+      source.slice(0, formulaOpen),
+      '[math]',
+      source.slice(formulaClose + 1),
+    ]);
+    expect(container.querySelector('.katex-mathml math')?.textContent).toContain(formula);
+  });
+
+  it.each([
     ['$J R (editor)$', 'initials followed by an editorial role'],
     ['$A B (Jr.)$', 'initials followed by a suffix'],
     ['$M K (formerly editor)$', 'initials followed by a parenthetical phrase'],
@@ -219,6 +240,26 @@ describe('SafeText', () => {
     ['$2.5(x)$', 'decimal coefficient before a group'],
     ['$-0.5 (x)$', 'negative decimal coefficient before a spaced group'],
   ])('renders grouped mathematical factors: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$f(2)$', 'integer function argument'],
+    ['$f(2.5)$', 'decimal function argument'],
+    ['$f(-2)$', 'negative function argument'],
+    ['$f(g(x))$', 'nested function argument'],
+    ['$h(x+1)$', 'function with an expression argument'],
+    ['$2f(x)$', 'numeric coefficient before a function call'],
+    ['$f (2)$', 'spaced integer function argument'],
+    ['$f (2.5)$', 'spaced decimal function argument'],
+    ['$f (-2)$', 'spaced negative function argument'],
+    ['$f (g(x))$', 'spaced nested function argument'],
+    ['$2 f(x)$', 'spaced numeric coefficient before a function call'],
+    ['$2 f (x)$', 'spaced coefficient and function argument'],
+    ['$h (x+1)$', 'spaced function with an expression argument'],
+  ])('renders mathematical function arguments: %s (%s)', (source) => {
     const { container } = render(<SafeText text={source} />);
 
     expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);

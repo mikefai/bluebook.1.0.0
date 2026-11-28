@@ -108,13 +108,81 @@ function hasBalancedGrouping(value: string): boolean {
   return stack.length === 0;
 }
 
+function findFunctionCallArgument(value: string): string | null {
+  const prefix = /^\s*\p{L}+\s*\(/u.exec(value);
+  if (!prefix) return null;
+
+  const openingIndex = prefix[0].lastIndexOf('(');
+  let depth = 0;
+  for (let index = openingIndex; index < value.length; index += 1) {
+    if (isEscapedAt(value, index)) continue;
+    if (value[index] === '(') depth += 1;
+    if (value[index] !== ')') continue;
+
+    depth -= 1;
+    if (depth !== 0) continue;
+    if (value.slice(index + 1).trim().length > 0) return null;
+    return value.slice(openingIndex + 1, index);
+  }
+
+  return null;
+}
+
+function findOuterParenthesizedContent(value: string): string | null {
+  const candidate = value.trim();
+  if (!candidate.startsWith('(') || !candidate.endsWith(')')) return null;
+
+  let depth = 0;
+  for (let index = 0; index < candidate.length; index += 1) {
+    if (isEscapedAt(candidate, index)) continue;
+    if (candidate[index] === '(') depth += 1;
+    if (candidate[index] !== ')') continue;
+
+    depth -= 1;
+    if (depth === 0 && index !== candidate.length - 1) return null;
+  }
+
+  return depth === 0 ? candidate.slice(1, -1) : null;
+}
+
+function isValidMathArgument(value: string, depth = 0): boolean {
+  const candidate = value.trim();
+  if (!candidate || depth > 12) return false;
+  if (/^[+-]?\d+(?:\.\d+)?$/u.test(candidate) || /^\p{L}$/u.test(candidate) || /^\p{Ll}{2}$/u.test(candidate)) {
+    return true;
+  }
+
+  const functionArgument = findFunctionCallArgument(candidate);
+  if (functionArgument !== null && isValidMathArgument(functionArgument, depth + 1)) return true;
+
+  const parenthesizedContent = findOuterParenthesizedContent(candidate);
+  if (parenthesizedContent !== null && isValidMathArgument(parenthesizedContent, depth + 1)) return true;
+
+  const tuple = /^\s*(?:[+-]?\d+(?:\.\d+)?|\p{L})(?:\s*,\s*(?:[+-]?\d+(?:\.\d+)?|\p{L}))+\s*$/u;
+  if (tuple.test(candidate)) return true;
+
+  const hasMathOperator = /[+\-*/=<>^_]/u.test(candidate);
+  const allowedMathCharacters = /^[\p{L}\p{N}\s.,+\-*/=<>^_()[\]{}]+$/u.test(candidate);
+  return hasMathOperator && allowedMathCharacters && !hasAdjacentIdentifiers(candidate, true);
+}
+
+function hasNumericCoefficientFunction(value: string): boolean {
+  const coefficient = /^\s*[+-]?\d+(?:\.\d+)?\s*/u.exec(value);
+  if (!coefficient) return false;
+
+  const argument = findFunctionCallArgument(value.slice(coefficient[0].length));
+  return argument !== null && isValidMathArgument(argument);
+}
+
 function hasMathematicalGrouping(value: string): boolean {
-  const functionCall = /^\s*\p{L}\s*\(\s*\p{L}\s*\)\s*$/u;
-  const coefficientGroup = /^\s*[+-]?\d+(?:\.\d+)?\s*\(\s*\p{L}{1,2}\s*\)\s*$/u;
+  const functionArgument = findFunctionCallArgument(value);
+  const functionCall = functionArgument !== null && isValidMathArgument(functionArgument);
+  const coefficientGroup = /^\s*[+-]?\d+(?:\.\d+)?\s*\(\s*\p{Ll}{1,2}\s*\)\s*$/u;
   const adjacentVariableGroups = /^\s*\(\s*\p{L}\s*\)\s*\(\s*\p{L}\s*\)\s*$/u;
   const variableOrNumericTuple = /(?:\(|\[)\s*(?:[+-]?\d+(?:\.\d+)?|\p{L})(?:\s*,\s*(?:[+-]?\d+(?:\.\d+)?|\p{L}))+\s*(?:\)|\])/u;
   return (
-    functionCall.test(value) ||
+    functionCall ||
+    hasNumericCoefficientFunction(value) ||
     coefficientGroup.test(value) ||
     adjacentVariableGroups.test(value) ||
     variableOrNumericTuple.test(value)
