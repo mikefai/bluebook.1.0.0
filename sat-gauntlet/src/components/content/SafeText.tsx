@@ -109,9 +109,16 @@ function hasBalancedGrouping(value: string): boolean {
 }
 
 function hasMathematicalGrouping(value: string): boolean {
-  const functionCall = /\p{L}\(\s*(?:\p{L}+|\d+(?:\.\d+)?)(?:\s*,\s*(?:\p{L}+|\d+(?:\.\d+)?))*\s*\)/u;
+  const functionCall = /^\s*\p{L}\s*\(\s*\p{L}\s*\)\s*$/u;
+  const coefficientGroup = /^\s*[+-]?\d+(?:\.\d+)?\s*\(\s*\p{L}{1,2}\s*\)\s*$/u;
+  const adjacentVariableGroups = /^\s*\(\s*\p{L}\s*\)\s*\(\s*\p{L}\s*\)\s*$/u;
   const variableOrNumericTuple = /(?:\(|\[)\s*(?:[+-]?\d+(?:\.\d+)?|\p{L})(?:\s*,\s*(?:[+-]?\d+(?:\.\d+)?|\p{L}))+\s*(?:\)|\])/u;
-  return functionCall.test(value) || variableOrNumericTuple.test(value);
+  return (
+    functionCall.test(value) ||
+    coefficientGroup.test(value) ||
+    adjacentVariableGroups.test(value) ||
+    variableOrNumericTuple.test(value)
+  );
 }
 
 function isMathSyntax(character: string): boolean {

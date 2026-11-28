@@ -157,6 +157,9 @@ describe('SafeText', () => {
     ['$J R (editor)$', 'initials followed by an editorial role'],
     ['$A B (Jr.)$', 'initials followed by a suffix'],
     ['$M K (formerly editor)$', 'initials followed by a parenthetical phrase'],
+    ['$5 (editor)$', 'currency followed by a parenthetical word'],
+    ['$5 (Jr.)$', 'currency followed by an abbreviated suffix'],
+    ['$5 (U.S.)$', 'currency followed by an abbreviation'],
   ])('keeps initials and prose parentheses literal: %s (%s)', (source) => {
     const { container } = render(<SafeText text={source} />);
 
@@ -194,6 +197,28 @@ describe('SafeText', () => {
     ['$2 x y$', 'numeric coefficient with two spaced variables'],
     [`$${slash}theta = ${slash}omega t$`, 'TeX Greek variables with spaced multiplication'],
   ])('renders spaced implicit products: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$2(x)$', 'numeric coefficient before a single-variable group'],
+    ['$3(xy)$', 'numeric coefficient before an implicit letter product'],
+    ['$(x)(y)$', 'adjacent parenthesized variable factors'],
+    ['$f (x)$', 'function call with optional whitespace'],
+    ['$2 (x+1)$', 'numeric coefficient before a grouped expression'],
+    ['$a(x+b)$', 'variable before a parenthesized expression'],
+    ['$a (x+b)$', 'variable before a spaced parenthesized expression'],
+    ['$(x+1)(x-1)$', 'adjacent grouped expressions'],
+    [`$${slash}alpha (x)$`, 'TeX Greek variable before a group'],
+    [`$${slash}sin (x)$`, 'TeX function with optional whitespace'],
+    ['$(x+(y+1))(z-2)$', 'nested grouped factors'],
+    ['$2(x(y+1))$', 'numeric coefficient before a nested group'],
+    ['$-2(x)$', 'negative coefficient before a group'],
+    ['$2.5(x)$', 'decimal coefficient before a group'],
+    ['$-0.5 (x)$', 'negative decimal coefficient before a spaced group'],
+  ])('renders grouped mathematical factors: %s (%s)', (source) => {
     const { container } = render(<SafeText text={source} />);
 
     expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);

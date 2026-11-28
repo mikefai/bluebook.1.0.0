@@ -419,3 +419,51 @@ The failures were the superscript formula after `$5 U.S.`, the `$5 U.S.,$x$` and
 ## Scope
 
 Only `SafeText.tsx`, its focused test, and this report changed for fix round 1. The planned Task 10 authoring toolkit has not started.
+
+# Task 10 opening carryover — fix round 2 RED
+
+## Scope
+
+Added coverage for numeric coefficients before grouped variables, adjacent parenthesized factors, function calls with optional whitespace, grouped expressions/products, Greek/TeX functions, nested groups, and negative/decimal coefficients. Existing prose-parenthetical, currency abbreviation, implicit-product, operator, interval, and malformed-group cases were included in the focused selection. No production code changed before this RED run.
+
+## RED check
+
+Command, run from `sat-gauntlet/` at `96cb052`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t "renders grouped mathematical factors|keeps initials and prose parentheses literal|currency plus an abbreviation literal|currency abbreviation before a superscript formula|renders spaced implicit products|renders algebraic tokens with operator spacing|standard interval notation|malformed interval grouping"
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  5 failed | 51 passed | 38 skipped (94)
+Exit code 1
+```
+
+The failures were `$2(x)$`, `$3(xy)$`, `$(x)(y)$`, `$f (x)$`, and `$2.5(x)$`. Grouped arithmetic, TeX function/Greek forms, nested expressions, negative coefficients, prose and currency parentheses, and the retained carryover cases passed this selection.
+
+# Task 10 opening carryover — fix round 2 GREEN
+
+## Findings addressed
+
+- Parentheses now anchor single-dollar math only for complete recognized forms: a one-letter function call with optional whitespace, a numeric coefficient followed by a one- or two-letter grouped variable product, adjacent one-letter grouped factors, or a comma-delimited variable/numeric tuple. Group contents containing editorial words or abbreviation punctuation do not qualify on grouping alone.
+- The classifier now renders `$2(x)$`, `$3(xy)$`, `$(x)(y)$`, `$f (x)$`, and `$2.5(x)$` while retaining grouped arithmetic, nested products, TeX Greek/functions, and negative/decimal coefficients. Currency abbreviations and prose parentheticals remain literal, and rejected dollar candidates still allow later formulas to render.
+
+## Verification
+
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 94 tests.
+- Expanded Task 9 scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 173 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 333 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite reports the existing chunk-size advisory at 568.70 kB minified (171.27 kB gzip).
+- Production copy scan across AppShell, catalog, result components, SafeText, and styles, excluding tests — **PASS**, no prohibited raw-to-scaled score ranges, official-score wording, percentile, or prediction claims.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `SafeText.tsx`, its focused test, and this report changed for fix round 2. The planned Task 10 authoring toolkit has not started.
