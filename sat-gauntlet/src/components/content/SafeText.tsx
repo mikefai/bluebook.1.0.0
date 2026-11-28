@@ -25,6 +25,10 @@ const DELIMITERS: readonly Delimiter[] = [
 ];
 
 const TRUST_REQUIRED_COMMAND = /\\(?:href|url|includegraphics|htmlClass|htmlId|htmlStyle|htmlData)\b/u;
+const COMMON_MATH_FUNCTIONS = new Set([
+  'abs', 'cos', 'cosh', 'cot', 'csc', 'exp', 'ln', 'log', 'max', 'min', 'sec', 'sin', 'sinh', 'sqrt', 'tan', 'tanh',
+]);
+const CURRENCY_CONTEXT = /\b(?:amount|budget|charge|cost|dollar|donation|expense|fee|fund|grant|income|paid|payment|price|raise|revenue|spend|tax)\w*\b/iu;
 
 function isEscapedAt(text: string, index: number): boolean {
   let slashes = 0;
@@ -109,8 +113,11 @@ function hasBalancedGrouping(value: string): boolean {
 }
 
 function findFunctionCallArgument(value: string): string | null {
-  const prefix = /^\s*\p{L}+\s*\(/u.exec(value);
+  const prefix = /^\s*(\p{L}+)\s*\(/u.exec(value);
   if (!prefix) return null;
+
+  const functionName = prefix[1];
+  if (Array.from(functionName).length !== 1 && !COMMON_MATH_FUNCTIONS.has(functionName.toLowerCase())) return null;
 
   const openingIndex = prefix[0].lastIndexOf('(');
   let depth = 0;
@@ -174,16 +181,19 @@ function hasNumericCoefficientFunction(value: string): boolean {
   return argument !== null && isValidMathArgument(argument);
 }
 
+function isNumericCoefficientVariableGroup(value: string): boolean {
+  return /^\s*[+-]?\d+(?:\.\d+)?\s*\(\s*\p{L}{1,2}\s*\)\s*$/u.test(value);
+}
+
 function hasMathematicalGrouping(value: string): boolean {
   const functionArgument = findFunctionCallArgument(value);
   const functionCall = functionArgument !== null && isValidMathArgument(functionArgument);
-  const coefficientGroup = /^\s*[+-]?\d+(?:\.\d+)?\s*\(\s*\p{Ll}{1,2}\s*\)\s*$/u;
   const adjacentVariableGroups = /^\s*\(\s*\p{L}\s*\)\s*\(\s*\p{L}\s*\)\s*$/u;
   const variableOrNumericTuple = /(?:\(|\[)\s*(?:[+-]?\d+(?:\.\d+)?|\p{L})(?:\s*,\s*(?:[+-]?\d+(?:\.\d+)?|\p{L}))+\s*(?:\)|\])/u;
   return (
     functionCall ||
     hasNumericCoefficientFunction(value) ||
-    coefficientGroup.test(value) ||
+    isNumericCoefficientVariableGroup(value) ||
     adjacentVariableGroups.test(value) ||
     variableOrNumericTuple.test(value)
   );
@@ -223,9 +233,31 @@ function hasAdjacentIdentifiers(value: string, allowImplicitMultiplication: bool
   });
 }
 
-function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
+function hasAdjacentSingleDollarFormula(suffix: string): boolean {
+  const nextDollar = suffix.indexOf('$');
+  if (nextDollar <= 0) return false;
+
+  return isUnambiguousSingleDollarMath(suffix.slice(0, nextDollar), suffix.slice(nextDollar + 1), '');
+}
+
+function isCurrencyCountryLabel(value: string, prefix: string, suffix: string): boolean {
+  if (!/^\s*[+-]?\d+(?:\.\d+)?\s+\((?:US|UK|EU)\)\s*$/u.test(value)) return false;
+
+  const contextStart = Math.max(prefix.lastIndexOf('.'), prefix.lastIndexOf(';'), prefix.lastIndexOf('\n')) + 1;
+  const precedingText = prefix.slice(contextStart);
+  return CURRENCY_CONTEXT.test(precedingText) ||
+    (/\p{L}/u.test(precedingText) && hasAdjacentSingleDollarFormula(suffix));
+}
+
+function isUnambiguousSingleDollarMath(value: string, suffix: string, prefix: string): boolean {
   const candidate = value.trim();
-  if (!candidate || candidate.includes('$') || !hasBalancedGrouping(candidate) || /\d/u.test(suffix[0] ?? '')) return false;
+  if (
+    !candidate ||
+    candidate.includes('$') ||
+    !hasBalancedGrouping(candidate) ||
+    /\d/u.test(suffix[0] ?? '') ||
+    isCurrencyCountryLabel(candidate, prefix, suffix)
+  ) return false;
 
   const textCommands = /\\text\s*\{[^{}]*\}/gu;
   const withoutText = candidate.replace(textCommands, '');
@@ -284,7 +316,10 @@ function splitText(text: string): readonly Segment[] {
     const source = text.slice(opening.index, closingIndex + opening.delimiter.close.length);
     if (
       value.trim().length === 0 ||
-      (opening.delimiter.open === '$' && !isUnambiguousSingleDollarMath(value, text.slice(closingIndex + 1)))
+      (
+        opening.delimiter.open === '$' &&
+        !isUnambiguousSingleDollarMath(value, text.slice(closingIndex + 1), text.slice(0, opening.index))
+      )
     ) {
       if (opening.delimiter.open === '$') {
         segments.push({ kind: 'text', value: '$' });

@@ -246,6 +246,40 @@ describe('SafeText', () => {
   });
 
   it.each([
+    ['$2(A)$', 'uppercase single-variable group'],
+    ['$3(X)$', 'uppercase single-variable group with another coefficient'],
+    ['$2(AB)$', 'uppercase two-letter variable group'],
+    ['$2 (aB)$', 'mixed-case two-letter variable group with whitespace'],
+    ['$2 (AB)$', 'standalone spaced uppercase two-letter variable group'],
+    ['$3 (XY)$', 'standalone spaced uppercase two-letter variable group with another coefficient'],
+    ['$(A)(B)$', 'adjacent uppercase variable groups'],
+    ['$f(X)$', 'function call with an uppercase variable'],
+  ])('renders uppercase grouped-variable factors: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['The grant was $5 million (2024)$^{a}$ per year.', 'million amount with a superscript note'],
+    ['The grant was $5 million (2024)$x$ per year.', 'million amount before a variable formula'],
+    ['The city budget was $2 billion (2023)$x$ per year.', 'billion amount before a variable formula'],
+    ['The fundraiser brought in $8 thousand (2025)$x$ each year.', 'thousand amount before a variable formula'],
+    ['The grant was $5 million (FY 2024)$x$ per year.', 'fiscal-year label before a variable formula'],
+  ])('keeps a currency amount followed by a year literal and resumes at math: %s (%s)', (source) => {
+    const firstFormula = source.indexOf('$', source.indexOf('$') + 1);
+    const formulaEnd = source.indexOf('$', firstFormula + 1);
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(renderedContentOrder(container)).toEqual([
+      source.slice(0, firstFormula),
+      '[math]',
+      source.slice(formulaEnd + 1),
+    ]);
+  });
+
+  it.each([
     ['$f(2)$', 'integer function argument'],
     ['$f(2.5)$', 'decimal function argument'],
     ['$f(-2)$', 'negative function argument'],

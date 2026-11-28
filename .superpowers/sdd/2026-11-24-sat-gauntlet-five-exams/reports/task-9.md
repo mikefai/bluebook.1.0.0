@@ -516,3 +516,73 @@ The failures were the six U.S./U.K./EU currency-label cases followed by `$^{a}$`
 ## Scope
 
 Only `SafeText.tsx`, its focused test, and this report changed for fix round 3. The controller ledger `progress.md` was left untouched, and the planned Task 10 authoring toolkit has not started.
+
+# Task 10 opening carryover — fix round 4 RED
+
+## Scope
+
+Added standalone uppercase and mixed-case grouped-variable cases for `$2(A)$`, `$3(X)$`, `$2(AB)$, and `$2 (aB)$`, with additional uppercase factor/function cases. Added currency-year cases for the exact million/superscript repro, a later `$x$` formula, billion and thousand amounts, and a fiscal-year label. The focused selection also retained the round-3 function-argument and country-label cases plus currency, editorial, grouping, implicit-product, interval, trust-denial, and source-order boundaries. No production code changed before this RED run.
+
+## RED check
+
+Command, run from `sat-gauntlet/` at `bc755494aa98485e2114ca91219927328bb95d99`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t "uppercase grouped-variable factors|keeps a currency amount followed by a year literal|renders mathematical function arguments|keeps parenthesized country label and resumes at formula|keeps currency plus an abbreviation literal|keeps initials and prose parentheses literal|renders grouped mathematical factors|renders spaced implicit products|renders algebraic tokens with operator spacing|standard interval notation|malformed interval grouping|preserves multiple prices around parenthesized and bracketed formulas|preserves order across multiple prices and formulas|keeps ordinary currency ranges as literal text|keeps a price literal before a later|keeps paired single-dollar invalid TeX and trust-denied links intact|preserves denied link source without creating an anchor|keeps ambiguous prose sequences literal|keeps prose with operators literal|keeps a currency phrase literal and resumes at the later single-dollar formula|renders paired single-dollar variable expressions and TeX as MathML|renders clearly mathematical single-dollar"
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  8 failed | 101 passed | 15 skipped (124)
+Exit code 1
+```
+
+The failures were the four required uppercase/mixed-case coefficient groups (`$2(A)$`, `$3(X)$`, `$2(AB)$`, and `$2 (aB)$`) and four monetary candidates (`$5 million (2024)` before `$^{a}$`, `$5 million (2024)` before `$x$`, `$2 billion (2023)` before `$x$`, and `$8 thousand (2025)` before `$x$`). In each monetary case the amount was rendered as math and the following formula was left visible. The fiscal-year-label variant and the additional uppercase factor/function variants passed. The retained round-3 and core boundary cases in this selection passed; no unrelated failure was observed.
+
+## Reviewer-requested spaced-uppercase boundary
+
+Added standalone `$2 (AB)$` and `$3 (XY)$` controls while retaining the existing `(US)/(UK)/(EU)` currency-label cases followed by superscript and variable formulas.
+
+Command, run from `sat-gauntlet/` against the interim classifier:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t "renders uppercase grouped-variable factors|keeps parenthesized country label and resumes at formula"
+```
+
+Exact summary before the context-sensitive adjustment:
+
+```text
+Test Files  1 failed (1)
+     Tests  2 failed | 12 passed | 112 skipped (126)
+Exit code 1
+```
+
+Only the two standalone spaced uppercase groups failed. All six country-label cases and the other uppercase grouped-variable cases passed.
+
+# Task 10 opening carryover — fix round 4 GREEN
+
+## Findings addressed
+
+- Function-call recognition now accepts single-letter function variables and a small set of conventional math function names. Words such as `million`, `billion`, and `thousand` no longer make a numeric amount followed by a parenthesized year look like a function call, so the amount stays literal and scanning resumes at the adjacent formula.
+- Coefficient groups accept uppercase and mixed-case one- or two-letter variables, including spaced standalone `$2 (AB)$` and `$3 (XY)$`. Parenthesized `(US)`, `(UK)`, and `(EU)` labels remain literal when surrounding prose or an immediately following formula establishes their currency-label context; a later formula still renders in source order.
+- KaTeX remains bundled locally with `trust: false`; rejected or invalid formulas preserve the original source text.
+
+## Verification
+
+- Uppercase/country-label controls — `npm run test:run -- src/components/content/SafeText.test.tsx -t "renders uppercase grouped-variable factors|keeps parenthesized country label and resumes at formula"`: **PASS**, 1 file / 14 tests (112 skipped).
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 126 tests.
+- Expanded Task 9 scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 205 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 365 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite reports its existing chunk-size advisory at 570.41 kB minified (171.85 kB gzip).
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- Production copy scan across App, shell, catalog, results, SafeText, and styles — **PASS**, no prohibited score ranges, official-score language, percentile, or prediction wording.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `SafeText.tsx`, its focused test, and this report changed for fix round 4. The controller ledger `progress.md` was left untouched, and the planned Task 10 authoring toolkit has not started.
