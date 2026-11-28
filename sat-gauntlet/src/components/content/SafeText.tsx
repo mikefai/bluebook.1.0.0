@@ -108,6 +108,12 @@ function hasBalancedGrouping(value: string): boolean {
   return stack.length === 0;
 }
 
+function hasMathematicalGrouping(value: string): boolean {
+  const functionCall = /\p{L}\(\s*(?:\p{L}+|\d+(?:\.\d+)?)(?:\s*,\s*(?:\p{L}+|\d+(?:\.\d+)?))*\s*\)/u;
+  const variableOrNumericTuple = /(?:\(|\[)\s*(?:[+-]?\d+(?:\.\d+)?|\p{L})(?:\s*,\s*(?:[+-]?\d+(?:\.\d+)?|\p{L}))+\s*(?:\)|\])/u;
+  return functionCall.test(value) || variableOrNumericTuple.test(value);
+}
+
 function isMathSyntax(character: string): boolean {
   return /[+\-*/=<>^_()[\]{}]/u.test(character);
 }
@@ -151,14 +157,14 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
   const hasOtherTexCommand = /\\(?!text\b)[A-Za-z]+/u.test(candidate);
   if (hasOtherTexCommand) return true;
 
-  const mathSyntax = /[+\-*/=<>^_()[\]{}]/u.test(withoutText);
   const remaining = withoutText.trim();
   if (!remaining) return false;
+  const mathSyntax = /[+\-*/=<>^_]/u.test(remaining) || hasMathematicalGrouping(remaining);
 
   const allowedMathCharacters = /^[\p{L}\p{N}\s.,+\-*/=<>^_()[\]{}]+$/u.test(remaining);
   if (!allowedMathCharacters || !/\p{L}/u.test(remaining)) return false;
-  const hasSpacedNumericCoefficient = /\d+(?:\.\d+)?\s+\p{L}(?!\p{L})/u.test(remaining);
-  if (hasAdjacentIdentifiers(remaining, mathSyntax || hasSpacedNumericCoefficient)) return false;
+  const isNumericCoefficientProduct = /^\d+(?:\.\d+)?\s*\p{L}(?:\s+\p{L})+$/u.test(remaining);
+  if (hasAdjacentIdentifiers(remaining, mathSyntax || isNumericCoefficientProduct)) return false;
 
   const identifiers = Array.from(remaining.matchAll(/\p{L}+/gu));
   const standaloneWords = identifiers.filter(([word], index, all) => {
@@ -172,7 +178,7 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string): boolean {
   if (/^\p{L}$/u.test(remaining)) return true;
   if (/^\d+(?:\.\d+)?\s*\p{L}+$/u.test(remaining)) return true;
   if (/^\p{L}+\s*\d+(?:\.\d+)?$/u.test(remaining)) return true;
-  return mathSyntax || hasSpacedNumericCoefficient;
+  return mathSyntax || isNumericCoefficientProduct;
 }
 
 function splitText(text: string): readonly Segment[] {

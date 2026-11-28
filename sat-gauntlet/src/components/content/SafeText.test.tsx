@@ -132,6 +132,38 @@ describe('SafeText', () => {
     expect(renderedContentOrder(container)).toEqual([`It costs ${slash}$5 per item (`, '[math]', ').']);
   });
 
+  it('preserves a currency abbreviation before a superscript formula', () => {
+    const source = 'The fee was $5 U.S.$^{a}$ per item.';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(renderedContentOrder(container)).toEqual(['The fee was $5 U.S.', '[math]', ' per item.']);
+  });
+
+  it.each([
+    ['$5 U.S.,$x$, and $10', 'U.S.'],
+    ['$5 U.K.,$x$, and $10', 'U.K.'],
+    ['$5 No.,$x$, and $10', 'No.'],
+    ['$5 Jr.,$x$, and $10', 'Jr.'],
+  ])('keeps currency plus an abbreviation literal and resumes at a formula: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(renderedContentOrder(container)).toEqual([source.slice(0, source.indexOf('$x$')), '[math]', ', and $10']);
+    expect(container.querySelector('.katex-mathml math')?.textContent).toContain('x');
+  });
+
+  it.each([
+    ['$J R (editor)$', 'initials followed by an editorial role'],
+    ['$A B (Jr.)$', 'initials followed by a suffix'],
+    ['$M K (formerly editor)$', 'initials followed by a parenthetical phrase'],
+  ])('keeps initials and prose parentheses literal: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
+  });
+
   it.each([
     ['$ab = cd$', 'spaced multi-letter equation'],
     ['$xy + z$', 'spaced product and sum'],

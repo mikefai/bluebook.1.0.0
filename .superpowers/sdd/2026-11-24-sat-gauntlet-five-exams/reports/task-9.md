@@ -370,3 +370,52 @@ The only failures were `$y = m x + b$`, `$A = l w$`, `$d = r t$`, and `$F = m a$
 ## Scope
 
 Only `SafeText.tsx`, its focused test, and this report changed for the carryover. The planned Task 10 authoring toolkit has not started.
+
+# Task 10 opening carryover — fix round 1 RED
+
+## Scope
+
+Added regressions for the exact U.S. abbreviation/superscript and later-formula mispair cases, U.S./U.K./No./Jr. punctuation, and initials followed by editorial or suffix parentheses. No production code changed before this RED run.
+
+## RED check
+
+Command, run from `sat-gauntlet/` at `bf5eab1`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx -t "currency abbreviation before a superscript formula|currency plus an abbreviation literal|initials and prose parentheses literal"
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  5 failed | 3 passed | 68 skipped (76)
+Exit code 1
+```
+
+The failures were the superscript formula after `$5 U.S.`, the `$5 U.S.,$x$` and `$5 U.K.,$x$` formula-resumption cases, `$J R (editor)$`, and `$A B (Jr.)$`. No./Jr. currency punctuation and the longer parenthetical-phrase case passed this selection.
+
+# Task 10 opening carryover — fix round 1 GREEN
+
+## Findings addressed
+
+- The numeric-product fallback now matches the entire candidate, so an abbreviation or punctuation after a price cannot qualify from a partial `$5 U` prefix. When an abbreviation candidate is rejected, delimiter scanning resumes at the next dollar, allowing the adjacent `$x$` or `$^{a}$` formula to render while preserving literal currency text and source order.
+- Bare grouping punctuation no longer makes a candidate mathematical. Grouping contributes math syntax for recognized function calls or comma-delimited variable/numeric tuples; editorial parentheses and suffixes remain literal.
+- Regression coverage includes the exact U.S. superscript and formula-resumption repros, U.S./U.K./No./Jr. abbreviations, initials plus editorial/suffix parentheses, and the prior implicit-product/prose/currency/interval/trust-safety boundaries.
+
+## Verification
+
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 76 tests.
+- Expanded Task 9 scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 155 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 315 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite reports the existing chunk-size advisory at 568.62 kB minified (171.26 kB gzip).
+- Production copy scan across AppShell, catalog, result components, SafeText, and styles, excluding tests — **PASS**, no prohibited raw-to-scaled score ranges, official-score wording, percentile, or prediction claims.
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `SafeText.tsx`, its focused test, and this report changed for fix round 1. The planned Task 10 authoring toolkit has not started.
