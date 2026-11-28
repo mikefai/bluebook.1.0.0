@@ -586,3 +586,52 @@ Only the two standalone spaced uppercase groups failed. All six country-label ca
 ## Scope
 
 Only `SafeText.tsx`, its focused test, and this report changed for fix round 4. The controller ledger `progress.md` was left untouched, and the planned Task 10 authoring toolkit has not started.
+
+# Task 10 opening carryover — fix round 5 RED
+
+## Scope
+
+Added exact line-start regressions for `$5 (US)$x$ per item.`, `$5 (UK)$^{a}$`, and `$5 (EU)$x$`, plus a matrix for `(CA)`, `(AU)`, `(DE)`, and `(USA)` with and without preceding price wording and with a following `$x$` or `$^{a}$`. Added standalone and sequence regressions for `arcsin`, `floor`, `median`, `profit`, and an arbitrary identifier; compact `2profit(3)`; known-function `2 sin(x)`; ambiguous spaced `2 profit(3)`; and the `5 million (2024)` year-prose boundary. The focused command ran the entire SafeText file, retaining the earlier implicit-product, grouped-variable, currency, prose, interval, malformed-group, trust-denial, and source-order cases. No production code changed.
+
+## RED check
+
+Command, run from `sat-gauntlet/` at `76f1e5264897059489512bfe7fc388cdd5a27904`:
+
+```text
+npm run test:run -- src/components/content/SafeText.test.tsx
+```
+
+Exact summary:
+
+```text
+Test Files  1 failed (1)
+     Tests  22 failed | 133 passed (155)
+Exit code 1
+```
+
+The failures were the three exact line-start US/UK/EU price/formula cases and the `(CA)`, `(AU)`, and `(DE)` label cases in both contexts and with both following formulas (12 cases); standalone `$arcsin(x)$`, `$floor(x)$`, `$median(S)$`, `$profit(3)$`, `$customTransform(g(x))$`, and `$2profit(3)$`; and the function-sequence case, where only `$f(2)$` rendered. All 126 prior SafeText tests passed. The four `(USA)` matrix cases, known spaced `$2 sin(x)$`, ambiguous spaced `$2 profit(3)$`, and `$5 million (2024)$` prose boundary also passed. `SafeText.tsx` and the ignored controller ledger `progress.md` were untouched. Stop here for independent RED reproduction before any production edit; the planned Task 10 authoring toolkit has not started.
+
+# Task 10 opening carryover — fix round 5 GREEN
+
+## Findings addressed
+
+- Standalone function-call classification now accepts arbitrary letter identifiers when the complete call has a valid mathematical argument, restoring `arcsin`, `floor`, `median`, `profit`, and other named functions without adding a four-name allowlist. A numeric coefficient may precede a compact arbitrary function or a spaced single-letter/known math function; a spaced arbitrary multi-letter call remains literal, so `2 profit(3)` and `5 million (2024)` are not misread as formulas.
+- Country-labelled price detection now recognizes uppercase two- or three-letter labels. Currency wording or a following adjacent single-dollar formula identifies the label as currency text, including at line start; standalone grouped variables such as `$2 (AB)$` and `$3 (XY)$` still render when there is no currency context or following formula.
+- The source scanner still preserves order by resuming at an adjacent formula after rejecting the price candidate. Existing prose, currency, implicit-product, malformed-group, interval, trust-denial, and TeX/source-preservation coverage remains green.
+
+## Verification
+
+- Focused SafeText — `npm run test:run -- src/components/content/SafeText.test.tsx`: **PASS**, 1 file / 155 tests.
+- Expanded Task 9 scope — `npm run test:run -- src/components/content/SafeText.test.tsx src/components/results src/components/catalog src/components/runner`: **PASS**, 5 files / 234 tests.
+- Required result/scorer suite — `npm run test:run -- src/components/results src/domain/scoreAttempt.test.ts`: **PASS**, 2 files / 20 tests.
+- Catalog, runner, and App integration — `npm run test:run -- src/components/catalog src/components/runner src/App.test.tsx`: **PASS**, 4 files / 67 tests.
+- Full suite — `npm run test:run`: **PASS**, 20 files / 394 tests.
+- TypeScript — `npm run typecheck`: **PASS**.
+- Production build — `npm run build`: **PASS**; Vite retains its chunk-size advisory at 570.46 kB minified (171.86 kB gzip).
+- Production copy scan — **PASS**, no prohibited positive score ranges, official/calibrated/percentile/prediction claims. Its only matching text is the existing negative disclaimer, “not official or calibrated scores.”
+- Protected-file guard — `npm run guard:current`: **PASS**, all 19 protected files unchanged.
+- `git diff --check`: **PASS**.
+
+## Scope
+
+Only `SafeText.tsx`, its focused test, and this report changed for fix round 5. The ignored controller ledger `progress.md` remains untouched, and the planned Task 10 authoring toolkit has not started.

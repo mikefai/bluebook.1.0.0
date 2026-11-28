@@ -116,9 +116,6 @@ function findFunctionCallArgument(value: string): string | null {
   const prefix = /^\s*(\p{L}+)\s*\(/u.exec(value);
   if (!prefix) return null;
 
-  const functionName = prefix[1];
-  if (Array.from(functionName).length !== 1 && !COMMON_MATH_FUNCTIONS.has(functionName.toLowerCase())) return null;
-
   const openingIndex = prefix[0].lastIndexOf('(');
   let depth = 0;
   for (let index = openingIndex; index < value.length; index += 1) {
@@ -174,10 +171,22 @@ function isValidMathArgument(value: string, depth = 0): boolean {
 }
 
 function hasNumericCoefficientFunction(value: string): boolean {
-  const coefficient = /^\s*[+-]?\d+(?:\.\d+)?\s*/u.exec(value);
+  const coefficient = /^\s*[+-]?\d+(?:\.\d+)?/u.exec(value);
   if (!coefficient) return false;
 
-  const argument = findFunctionCallArgument(value.slice(coefficient[0].length));
+  const remaining = value.slice(coefficient[0].length);
+  const functionPrefix = /^\s*(\p{L}+)\s*\(/u.exec(remaining);
+  if (!functionPrefix) return false;
+
+  const hasSpacedFunctionName = /^\s/u.test(remaining);
+  const functionName = functionPrefix[1];
+  if (
+    hasSpacedFunctionName &&
+    Array.from(functionName).length > 1 &&
+    !COMMON_MATH_FUNCTIONS.has(functionName.toLowerCase())
+  ) return false;
+
+  const argument = findFunctionCallArgument(remaining);
   return argument !== null && isValidMathArgument(argument);
 }
 
@@ -241,12 +250,12 @@ function hasAdjacentSingleDollarFormula(suffix: string): boolean {
 }
 
 function isCurrencyCountryLabel(value: string, prefix: string, suffix: string): boolean {
-  if (!/^\s*[+-]?\d+(?:\.\d+)?\s+\((?:US|UK|EU)\)\s*$/u.test(value)) return false;
+  if (!/^\s*[+-]?\d+(?:\.\d+)?\s+\(\p{Lu}{2,3}\)\s*$/u.test(value)) return false;
 
   const contextStart = Math.max(prefix.lastIndexOf('.'), prefix.lastIndexOf(';'), prefix.lastIndexOf('\n')) + 1;
   const precedingText = prefix.slice(contextStart);
   return CURRENCY_CONTEXT.test(precedingText) ||
-    (/\p{L}/u.test(precedingText) && hasAdjacentSingleDollarFormula(suffix));
+    hasAdjacentSingleDollarFormula(suffix);
 }
 
 function isUnambiguousSingleDollarMath(value: string, suffix: string, prefix: string): boolean {

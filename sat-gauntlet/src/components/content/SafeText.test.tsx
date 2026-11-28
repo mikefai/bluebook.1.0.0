@@ -175,6 +175,50 @@ describe('SafeText', () => {
   });
 
   it.each([
+    ['$5 (US)$x$ per item.', 'US', 'x'],
+    ['$5 (UK)$^{a}$', 'UK', 'a'],
+    ['$5 (EU)$x$', 'EU', 'x'],
+  ])('keeps a line-start country-labelled price literal and resumes at math: %s (%s)', (source, _country, formula) => {
+    const priceClose = source.indexOf('$', 1);
+    const formulaClose = source.indexOf('$', priceClose + 1);
+    const { container } = render(<SafeText text={source} />);
+    const expectedOrder = [source.slice(0, priceClose), '[math]'];
+    const trailingText = source.slice(formulaClose + 1);
+    if (trailingText) expectedOrder.push(trailingText);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(renderedContentOrder(container)).toEqual(expectedOrder);
+    expect(container.querySelector('.katex-mathml math')?.textContent).toContain(formula);
+  });
+
+  const generalizedCountryLabels = ['CA', 'AU', 'DE', 'USA'] as const;
+  const generalizedCountryPriceCases = generalizedCountryLabels.flatMap((country) =>
+    ['', 'The price was '].flatMap((prefix) =>
+      ['x', '^{a}'].map((formulaBody) => [
+        `${prefix}$5 (${country})$${formulaBody}$${prefix ? ' per item.' : ''}`,
+        country,
+        formulaBody === 'x' ? 'x' : 'a',
+      ] as const),
+    ),
+  );
+
+  it.each(generalizedCountryPriceCases)(
+    'keeps a generalized country-labelled price literal and resumes at math: %s (%s)',
+    (source, _country, formula) => {
+      const priceClose = source.indexOf('$', source.indexOf('$') + 1);
+      const formulaClose = source.indexOf('$', priceClose + 1);
+      const { container } = render(<SafeText text={source} />);
+      const expectedOrder = [source.slice(0, priceClose), '[math]'];
+      const trailingText = source.slice(formulaClose + 1);
+      if (trailingText) expectedOrder.push(trailingText);
+
+      expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+      expect(renderedContentOrder(container)).toEqual(expectedOrder);
+      expect(container.querySelector('.katex-mathml math')?.textContent).toContain(formula);
+    },
+  );
+
+  it.each([
     ['$J R (editor)$', 'initials followed by an editorial role'],
     ['$A B (Jr.)$', 'initials followed by a suffix'],
     ['$M K (formerly editor)$', 'initials followed by a parenthetical phrase'],
@@ -297,6 +341,38 @@ describe('SafeText', () => {
     const { container } = render(<SafeText text={source} />);
 
     expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it.each([
+    ['$arcsin(x)$', 'inverse trigonometric function'],
+    ['$floor(x)$', 'floor function'],
+    ['$median(S)$', 'statistical function with an uppercase variable'],
+    ['$profit(3)$', 'arbitrary named function with a numeric argument'],
+    ['$customTransform(g(x))$', 'arbitrary named function with a nested argument'],
+    ['$2profit(3)$', 'compact numeric coefficient before an arbitrary function'],
+    ['$2 sin(x)$', 'spaced coefficient before a known math function'],
+  ])('renders supported standalone and syntax-aware function forms: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+  });
+
+  it('renders arbitrary multi-letter functions in a formula sequence and preserves source order', () => {
+    const source = 'The outputs are $arcsin(x)$ and $f(2)$.';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(2);
+    expect(renderedContentOrder(container)).toEqual(['The outputs are ', '[math]', ' and ', '[math]', '.']);
+  });
+
+  it.each([
+    ['$2 profit(3)$', 'ambiguous spaced coefficient before an arbitrary word'],
+    ['$5 million (2024)$', 'currency amount with a year parenthesis'],
+  ])('keeps ambiguous coefficient wording as literal prose: %s (%s)', (source) => {
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.textContent).toBe(source);
+    expect(container.querySelector('.katex')).toBeNull();
   });
 
   it.each([
