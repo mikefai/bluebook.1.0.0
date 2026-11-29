@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
+    "audit:content": "node scripts/run-audit-content.mjs",
     "guard:current": "node tools/assert-current-app-untouched.mjs"
   },
   "dependencies": {

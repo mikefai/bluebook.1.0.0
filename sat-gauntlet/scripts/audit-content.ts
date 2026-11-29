@@ -1,0 +1,312 @@
+import { EXAM_BLUEPRINT, EXAM_IDS } from '../src/domain/blueprint';
+import { validateExamSet, validateQuestion } from '../src/domain/validation';
+import { findNearDuplicates } from '../src/domain/similarity';
+import type { Exam, ExamId, Question, SectionId } from '../src/domain/types';
+import type { ValidationIssue } from '../src/domain/validation';
+import { createReviewReport } from '../src/content/reviewReport';
+import { MATH_VALIDATORS, verifyMathQuestion } from '../src/content/math/validatorRegistry';
+
+export interface AuditOptions {
+  readonly all: boolean;
+  readonly examId?: ExamId;
+  readonly section?: SectionId;
+  readonly writeReport: boolean;
+}
+
+export interface AuditRunResult {
+  readonly exitCode: number;
+  readonly output: string;
+  readonly issues: readonly ValidationIssue[];
+}
+
+export interface AuditCliResult extends AuditRunResult {
+  readonly reports: Readonly<Record<string, string>>;
+}
+
+export type AuditModuleLoader = (specifier: string) => Promise<unknown>;
+
+function isSection(value: string): value is SectionId {
+  return value === 'reading-writing' || value === 'math';
+}
+
+/** Parse supported CLI flags without loading content modules or touching the filesystem. */
+export function parseAuditArgs(argv: readonly string[]): AuditOptions {
+  if (!Array.isArray(argv)) throw new TypeError('Audit arguments must be an array of strings.');
+  const seen = new Set<string>();
+  let all = false;
+  let examId: ExamId | undefined;
+  let section: SectionId | undefined;
+  let writeReport = false;
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const flag = argv[index]!;
+    if (seen.has(flag)) throw new Error(`Duplicate audit option: ${flag}`);
+    seen.add(flag);
+    if (flag === '--all') {
+      all = true;
+      continue;
+    }
+    if (flag === '--write-report') {
+      writeReport = true;
+      continue;
+    }
+    if (flag === '--exam') {
+      const rawId = argv[index + 1];
+      if (!rawId || !/^\d+$/u.test(rawId)) throw new Error('--exam requires an exam ID from 11 through 15.');
+      const parsed = Number(rawId);
+      if (!EXAM_IDS.some((candidate) => candidate === parsed)) {
+        throw new Error(`Unknown exam ID ${rawId}; expected 11, 12, 13, 14, or 15.`);
+      }
+      examId = parsed as ExamId;
+      index += 1;
+      continue;
+    }
+    if (flag === '--section') {
+      const rawSection = argv[index + 1];
+      if (!rawSection || !isSection(rawSection)) {
+        throw new Error('--section requires reading-writing or math.');
+      }
+      section = rawSection;
+      index += 1;
+      continue;
+    }
+    throw new Error(`Unknown audit option: ${flag}`);
+  }
+
+  if (all && (examId !== undefined || section !== undefined)) {
+    throw new Error('--all cannot be combined with --exam or --section.');
+  }
+  if (section !== undefined && examId === undefined) {
+    throw new Error('--section requires --exam ID.');
+  }
+  if (examId === undefined && section === undefined) all = true;
+  return Object.freeze({ all, ...(examId !== undefined ? { examId } : {}), ...(section ? { section } : {}), writeReport });
+}
+
+/** Return app-relative module paths. Section mode deliberately bypasses exam index modules. */
+export function resolveAuditTargets(options: AuditOptions): readonly string[] {
+  if (options.section) {
+    if (options.examId === undefined) throw new Error('--section requires --exam ID.');
+    const prefix = `src/content/exams/${options.examId}/`;
+    const names = options.section === 'reading-writing'
+      ? ['readingWritingModule1.ts', 'readingWritingModule2.ts']
+      : ['mathModule1.ts', 'mathModule2.ts'];
+    return Object.freeze(names.map((name) => `${prefix}${name}`));
+  }
+  if (options.examId !== undefined) return Object.freeze([`src/content/exams/${options.examId}/index.ts`]);
+  if (options.all) return Object.freeze(['src/content/exams/index.ts']);
+  throw new Error('Audit target must select --all, --exam ID, or --exam ID --section SECTION.');
+}
+
+function stableIssues(issues: readonly ValidationIssue[]): ValidationIssue[] {
+  const unique = new Map<string, ValidationIssue>();
+  for (const issue of issues) {
+    const key = `${issue.code}\0${issue.questionId ?? ''}\0${issue.message}`;
+    if (!unique.has(key)) unique.set(key, issue);
+  }
+  return [...unique.values()].sort((left, right) => {
+    const a = `${left.questionId ?? ''}\0${left.code}\0${left.message}`;
+    const b = `${right.questionId ?? ''}\0${right.code}\0${right.message}`;
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+}
+
+/** Audit an already-loaded exam list. This is also the CLI's deterministic result/exit policy. */
+export function runAudit(exams: readonly Exam[]): AuditRunResult {
+  if (exams.length === 0) {
+    return {
+      exitCode: 0,
+      output: 'Loaded exams: 0\nNo exam content has been authored yet; audit completion is pending.',
+      issues: [],
+    };
+  }
+
+  const issues: ValidationIssue[] = [...validateExamSet(exams).issues];
+  for (const exam of exams) {
+    for (const question of exam.questions) {
+      if (question.section === 'math') issues.push(...verifyMathQuestion(question, MATH_VALIDATORS));
+    }
+  }
+  const sorted = stableIssues(issues);
+  const blockingCount = sorted.filter((issue) => issue.severity === 'blocking').length;
+  const status = blockingCount === 0 ? 'All loaded exams pass the blocking content audit.' : `${blockingCount} blocking content findings.`;
+  return {
+    exitCode: blockingCount === 0 ? 0 : 1,
+    output: `Loaded exams: ${exams.length}\n${status}`,
+    issues: sorted,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isExam(value: unknown, expectedId?: ExamId): value is Exam {
+  return isRecord(value) && typeof value.id === 'number' && EXAM_IDS.includes(value.id as ExamId) &&
+    (expectedId === undefined || value.id === expectedId) && Array.isArray(value.questions);
+}
+
+function collectExams(moduleValue: unknown, options: AuditOptions): readonly Exam[] {
+  if (!isRecord(moduleValue)) throw new TypeError('Exam module did not export an object.');
+  if (options.all) {
+    const exams = moduleValue.EXAMS ?? moduleValue.default;
+    if (!Array.isArray(exams)) throw new TypeError('Exam bank module must export an EXAMS array.');
+    if (!exams.every((exam) => isExam(exam))) throw new TypeError('Exam bank contains a malformed exam.');
+    return exams;
+  }
+  const exam = Object.values(moduleValue).find((value) => isExam(value, options.examId));
+  if (!exam) throw new TypeError(`Exam ${options.examId} module did not export its exam object.`);
+  return [exam];
+}
+
+function collectSectionQuestions(moduleValues: readonly unknown[], examId: ExamId, section: SectionId): readonly Question[] {
+  const questions: Question[] = [];
+  for (const moduleValue of moduleValues) {
+    if (!isRecord(moduleValue)) throw new TypeError('Section module did not export an object.');
+    const arrays = Object.values(moduleValue).filter(Array.isArray) as unknown[][];
+    for (const question of arrays.flat()) {
+      if (!isRecord(question) || question.examId !== examId || question.section !== section) {
+        throw new TypeError(`Section module contains a malformed or misplaced question for Exam ${examId}.`);
+      }
+      questions.push(question as unknown as Question);
+    }
+  }
+  return questions;
+}
+
+function sectionAudit(questions: readonly Question[], examId: ExamId, section: SectionId): AuditRunResult {
+  const issues: ValidationIssue[] = [];
+  const makeIssue = (code: string, message: string, questionId?: string): ValidationIssue => ({
+    code,
+    severity: 'blocking',
+    ...(questionId ? { questionId } : {}),
+    message,
+  });
+  if (questions.length === 0) issues.push(makeIssue('EMPTY_SECTION', `Exam ${examId} ${section} content is empty.`));
+  for (const question of questions) {
+    issues.push(...validateQuestion(question));
+    if (section === 'math') issues.push(...verifyMathQuestion(question, MATH_VALIDATORS));
+  }
+  const ids = new Set<string>();
+  for (const question of questions) {
+    if (ids.has(question.id)) issues.push(makeIssue('DUPLICATE_QUESTION_ID', `Question ID ${question.id} is repeated.`, question.id));
+    ids.add(question.id);
+  }
+  for (const finding of findNearDuplicates(questions)) {
+    issues.push(makeIssue('SIMILARITY_THRESHOLD', finding.message, finding.questionIdA));
+  }
+
+  const expectedTotal = section === 'reading-writing' ? EXAM_BLUEPRINT.readingWriting.total : EXAM_BLUEPRINT.math.total;
+  if (questions.length !== expectedTotal) {
+    issues.push(makeIssue('SECTION_COUNT', `${section} requires ${expectedTotal} questions; found ${questions.length}.`));
+  }
+  const byModule = [1, 2].map((module) => questions.filter((question) => question.module === module).length);
+  const expectedModule = section === 'reading-writing' ? 27 : 22;
+  if (byModule.some((count) => count !== expectedModule)) {
+    issues.push(makeIssue('MODULE_COUNT', `${section} requires ${expectedModule} questions in each module; found ${byModule.join('/')}.`));
+  }
+  const domainQuotas = section === 'reading-writing' ? EXAM_BLUEPRINT.readingWriting.domains : EXAM_BLUEPRINT.math.domains;
+  for (const [domain, expected] of Object.entries(domainQuotas)) {
+    const actual = questions.filter((question) => question.domain === domain).length;
+    if (actual !== expected) issues.push(makeIssue('DOMAIN_QUOTA', `${domain} requires ${expected} questions; found ${actual}.`));
+  }
+
+  if (section === 'math') {
+    const mcCount = questions.filter((question) => question.format === 'mc').length;
+    const sprCount = questions.filter((question) => question.format === 'spr').length;
+    if (mcCount !== EXAM_BLUEPRINT.math.formats.multipleChoice || sprCount !== EXAM_BLUEPRINT.math.formats.spr) {
+      issues.push(makeIssue('FORMAT_QUOTA', `Math requires 33 MC and 11 SPR items; found ${mcCount} and ${sprCount}.`));
+    }
+    for (const module of [1, 2] as const) {
+      const moduleQuestions = questions.filter((question) => question.module === module);
+      const expected = EXAM_BLUEPRINT.math.moduleFormats[module];
+      const moduleMcCount = moduleQuestions.filter((question) => question.format === 'mc').length;
+      const moduleSprCount = moduleQuestions.filter((question) => question.format === 'spr').length;
+      if (moduleMcCount !== expected.multipleChoice || moduleSprCount !== expected.spr) {
+        issues.push(makeIssue('FORMAT_QUOTA', `Math module ${module} requires ${expected.multipleChoice} MC and ${expected.spr} SPR items; found ${moduleMcCount} and ${moduleSprCount}.`));
+      }
+    }
+    const contextual = questions.filter((question) => question.section === 'math' && question.isContextual).length;
+    if (contextual !== EXAM_BLUEPRINT.math.contextual) issues.push(makeIssue('CONTEXTUAL_QUOTA', `Math requires 14 contextual items; found ${contextual}.`));
+    const veryHard = questions.filter((question) => question.difficulty === 'very-hard').length;
+    if (veryHard < 18) issues.push(makeIssue('VERY_HARD_QUOTA', `Math requires at least 18 very-hard items; found ${veryHard}.`));
+  } else {
+    const subjectQuotas = {
+      science: 14,
+      'history-social-studies': 14,
+      humanities: 13,
+      literature: 13,
+    } as const;
+    for (const [subject, expected] of Object.entries(subjectQuotas)) {
+      const actual = questions.filter((question) => question.section === 'reading-writing' && question.subject === subject).length;
+      if (actual !== expected) issues.push(makeIssue('SUBJECT_QUOTA', `${subject} requires ${expected} questions; found ${actual}.`));
+    }
+    const veryHard = questions.filter((question) => question.difficulty === 'very-hard').length;
+    if (veryHard < 22) issues.push(makeIssue('VERY_HARD_QUOTA', `Reading and Writing requires at least 22 very-hard items; found ${veryHard}.`));
+  }
+
+  const sorted = stableIssues(issues);
+  const blockingCount = sorted.filter((issue) => issue.severity === 'blocking').length;
+  return {
+    exitCode: blockingCount === 0 ? 0 : 1,
+    output: `Loaded Exam ${examId} ${section} section: ${questions.length} questions\n${blockingCount === 0 ? 'No blocking content findings.' : `${blockingCount} blocking content findings.`}`,
+    issues: sorted,
+  };
+}
+
+function reportFileName(options: AuditOptions): string | undefined {
+  if (options.section && options.examId !== undefined) return `reports/content/exam-${options.examId}-${options.section}.md`;
+  if (options.examId !== undefined) return `reports/content/exam-${options.examId}.md`;
+  return undefined;
+}
+
+/** Load CLI targets through the supplied module loader; section files are loaded directly. */
+export async function runAuditCli(argv: readonly string[], loadModule: AuditModuleLoader): Promise<AuditCliResult> {
+  let options: AuditOptions;
+  try {
+    options = parseAuditArgs(argv);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { exitCode: 2, output: `Invalid audit arguments: ${message}`, issues: [], reports: {} };
+  }
+
+  const targets = resolveAuditTargets(options);
+  let modules: unknown[];
+  try {
+    modules = await Promise.all(targets.map((target) => loadModule(`/${target}`)));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { exitCode: 1, output: `Unable to load audit content: ${message}`, issues: [], reports: {} };
+  }
+
+  if (options.section && options.examId !== undefined) {
+    const questions = collectSectionQuestions(modules, options.examId, options.section);
+    const result = sectionAudit(questions, options.examId, options.section);
+    const reports = options.writeReport
+      ? { [reportFileName(options)!]: createReviewReport({ id: options.examId, title: `Exam ${options.examId} ${options.section}`, questions }, result.issues) }
+      : {};
+    return { ...result, reports };
+  }
+
+  let exams: readonly Exam[];
+  try {
+    exams = collectExams(modules[0], options);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { exitCode: 1, output: `Unable to load audit content: ${message}`, issues: [], reports: {} };
+  }
+  const result = runAudit(exams);
+  const reports: Record<string, string> = {};
+  if (options.writeReport && exams.length > 0) {
+    const idsByQuestion = new Map<string, ExamId>();
+    for (const exam of exams) for (const question of exam.questions) idsByQuestion.set(question.id, exam.id);
+    for (const exam of exams) {
+      const examIssues = result.issues.filter((issue) => !issue.questionId || idsByQuestion.get(issue.questionId) === exam.id);
+      const file = options.all ? `reports/content/exam-${exam.id}.md` : reportFileName(options)!;
+      reports[file] = createReviewReport(exam, examIssues);
+    }
+  } else if (options.writeReport && exams.length === 0) {
+    reports['reports/content/full-audit.md'] = '# Content audit\n\nLoaded exams: 0\nNo exam content has been authored yet; audit completion is pending.\n';
+  }
+  return { ...result, reports };
+}

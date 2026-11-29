@@ -28,7 +28,6 @@ const TRUST_REQUIRED_COMMAND = /\\(?:href|url|includegraphics|htmlClass|htmlId|h
 const COMMON_MATH_FUNCTIONS = new Set([
   'abs', 'cos', 'cosh', 'cot', 'csc', 'exp', 'ln', 'log', 'max', 'min', 'sec', 'sin', 'sinh', 'sqrt', 'tan', 'tanh',
 ]);
-const CURRENCY_CONTEXT = /\b(?:amount|budget|charge|cost|dollar|donation|expense|fee|fund|grant|income|paid|payment|price|raise|revenue|spend|tax)\w*\b/iu;
 
 function isEscapedAt(text: string, index: number): boolean {
   let slashes = 0;
@@ -249,13 +248,10 @@ function hasAdjacentSingleDollarFormula(suffix: string): boolean {
   return isUnambiguousSingleDollarMath(suffix.slice(0, nextDollar), suffix.slice(nextDollar + 1), '');
 }
 
-function isCurrencyCountryLabel(value: string, prefix: string, suffix: string): boolean {
+function isCurrencyCountryLabel(value: string, suffix: string): boolean {
   if (!/^\s*[+-]?\d+(?:\.\d+)?\s+\(\p{Lu}{2,3}\)\s*$/u.test(value)) return false;
 
-  const contextStart = Math.max(prefix.lastIndexOf('.'), prefix.lastIndexOf(';'), prefix.lastIndexOf('\n')) + 1;
-  const precedingText = prefix.slice(contextStart);
-  return CURRENCY_CONTEXT.test(precedingText) ||
-    hasAdjacentSingleDollarFormula(suffix);
+  return hasAdjacentSingleDollarFormula(suffix);
 }
 
 function isUnambiguousSingleDollarMath(value: string, suffix: string, prefix: string): boolean {
@@ -265,7 +261,7 @@ function isUnambiguousSingleDollarMath(value: string, suffix: string, prefix: st
     candidate.includes('$') ||
     !hasBalancedGrouping(candidate) ||
     /\d/u.test(suffix[0] ?? '') ||
-    isCurrencyCountryLabel(candidate, prefix, suffix)
+    isCurrencyCountryLabel(candidate, suffix)
   ) return false;
 
   const textCommands = /\\text\s*\{[^{}]*\}/gu;

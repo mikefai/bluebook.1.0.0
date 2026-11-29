@@ -54,6 +54,26 @@ describe('SafeText', () => {
     expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(2);
   });
 
+  it('renders country-looking grouped variables after ordinary amount wording', () => {
+    const source = 'By what amount does $2 (AB)$ exceed $3 (XY)$?';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.safe-math')).toHaveLength(2);
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(2);
+    expect(container.textContent).toContain('By what amount does ');
+    expect(container.textContent).toContain(' exceed ');
+  });
+
+  it('renders a country-looking grouped variable after ordinary raise wording', () => {
+    const source = 'If you raise $2 (AB)$ to the third power, what do you get?';
+    const { container } = render(<SafeText text={source} />);
+
+    expect(container.querySelectorAll('.safe-math')).toHaveLength(1);
+    expect(container.querySelectorAll('.katex-mathml math')).toHaveLength(1);
+    expect(container.textContent).toContain('If you raise ');
+    expect(container.textContent).toContain(' to the third power, what do you get?');
+  });
+
   it.each([
     [`It costs $5 to solve ${slash}(x^2+1${slash}).`, 'paren'],
     [`It costs $5 to solve ${slash}[x^2+1${slash}].`, 'bracket'],
