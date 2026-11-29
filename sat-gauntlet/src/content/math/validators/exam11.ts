@@ -31,6 +31,10 @@ function rationalArg(args: Args, name: string): Rational {
   return parseRational(input);
 }
 
+function optionalRationalArg(args: Args, name: string, fallback: string): Rational {
+  return Object.prototype.hasOwnProperty.call(args, name) ? rationalArg(args, name) : parseRational(fallback);
+}
+
 function integerArg(args: Args, name: string): bigint {
   const value = rationalArg(args, name);
   if (value.denominator !== 1n) throw new TypeError(`Exam 11 argument ${name} must be an integer.`);
@@ -100,7 +104,12 @@ const inequalityBoundary: MathValidator = (input) => {
   if (coefficient.numerator === 0n) throw new RangeError('Exam 11 inequality coefficient cannot be zero.');
   const offset = rationalArg(args, 'offset');
   const bound = rationalArg(args, 'bound');
-  return result(subtractRationals(divideRationals(bound, coefficient), offset), args);
+  const innerBoundary = subtractRationals(divideRationals(bound, coefficient), offset);
+  const variableMultiplier = optionalRationalArg(args, 'variableMultiplier', '1');
+  const variableOffset = optionalRationalArg(args, 'variableOffset', '0');
+  if (variableMultiplier.numerator === 0n) throw new RangeError('Exam 11 variable transform cannot have zero scale.');
+  const xBoundary = divideRationals(subtractRationals(innerBoundary, variableOffset), variableMultiplier);
+  return result(xBoundary, args);
 };
 
 const selectedQuadraticRoot: MathValidator = (input) => {
@@ -125,7 +134,28 @@ const selectedQuadraticRoot: MathValidator = (input) => {
   const first = addRationals(center, negateRational(offset));
   const second = addRationals(center, offset);
   const [minimum, maximum] = compareRationals(first, second) <= 0 ? [first, second] : [second, first];
-  return result(selection === 'minimum' ? minimum : maximum, args);
+  const selectedRoot = selection === 'minimum' ? minimum : maximum;
+  const variableMultiplier = optionalRationalArg(args, 'variableMultiplier', '1');
+  const variableOffset = optionalRationalArg(args, 'variableOffset', '0');
+  if (variableMultiplier.numerator === 0n) throw new RangeError('Exam 11 variable transform cannot have zero scale.');
+  return result(divideRationals(subtractRationals(selectedRoot, variableOffset), variableMultiplier), args);
+};
+
+const quadraticParameterForRepeatedRoot: MathValidator = (input) => {
+  const args = record(input);
+  const a = rationalArg(args, 'a');
+  const b = rationalArg(args, 'b');
+  const constantBase = rationalArg(args, 'constantBase');
+  const parameterCoefficient = rationalArg(args, 'parameterCoefficient');
+  if (a.numerator === 0n) throw new RangeError('Exam 11 parameterized quadratic must have a nonzero leading coefficient.');
+  if (parameterCoefficient.numerator === 0n) throw new RangeError('Exam 11 parameter must affect the constant term.');
+  const fourA = multiplyRationals(parseRational(4), a);
+  const numerator = subtractRationals(
+    multiplyRationals(b, b),
+    multiplyRationals(fourA, constantBase),
+  );
+  const denominator = multiplyRationals(fourA, parameterCoefficient);
+  return result(divideRationals(numerator, denominator), args);
 };
 
 const quadraticVertexCoordinate: MathValidator = (input) => {
@@ -137,12 +167,18 @@ const quadraticVertexCoordinate: MathValidator = (input) => {
   if (a.numerator === 0n) throw new RangeError('Exam 11 vertex requires a nonzero quadratic coefficient.');
   if (coordinate !== 'x' && coordinate !== 'y') throw new TypeError('Exam 11 coordinate must be x or y.');
   const x = divideRationals(negateRational(b), multiplyRationals(parseRational(2), a));
-  if (coordinate === 'x') return result(x, args);
+  if (coordinate === 'x') {
+    const multiplier = optionalRationalArg(args, 'outputMultiplier', '1');
+    const offset = optionalRationalArg(args, 'outputOffset', '0');
+    return result(addRationals(multiplyRationals(x, multiplier), offset), args);
+  }
   const y = addRationals(
     addRationals(multiplyRationals(a, multiplyRationals(x, x)), multiplyRationals(b, x)),
     c,
   );
-  return result(y, args);
+  const multiplier = optionalRationalArg(args, 'outputMultiplier', '1');
+  const offset = optionalRationalArg(args, 'outputOffset', '0');
+  return result(addRationals(multiplyRationals(y, multiplier), offset), args);
 };
 
 const evaluateComposition: MathValidator = (input) => {
@@ -166,7 +202,9 @@ const evaluateComposition: MathValidator = (input) => {
   for (let index = 1; index < parsed.length; index += 1) {
     value = addRationals(multiplyRationals(value, inner), parsed[index]!);
   }
-  return result(value, args);
+  const multiplier = optionalRationalArg(args, 'outputMultiplier', '1');
+  const offset = optionalRationalArg(args, 'outputOffset', '0');
+  return result(addRationals(multiplyRationals(value, multiplier), offset), args);
 };
 
 const weightedMean: MathValidator = (input) => {
@@ -219,6 +257,13 @@ const similarFigureArea: MathValidator = (input) => {
   return result(multiplyRationals(originalArea, multiplyRationals(scale, scale)), args);
 };
 
+const triangleAreaFromAltitude: MathValidator = (input) => {
+  const args = record(input);
+  const base = rationalArg(args, 'base');
+  const height = rationalArg(args, 'height');
+  return result(divideRationals(multiplyRationals(base, height), parseRational(2)), args);
+};
+
 const coordinateDistance: MathValidator = (input) => {
   const args = record(input);
   const dx = subtractRationals(rationalArg(args, 'x2'), rationalArg(args, 'x1'));
@@ -234,11 +279,13 @@ export const EXAM_11_MATH_VALIDATORS: Readonly<Record<string, MathValidator>> = 
   'exam11.algebra.balance-expressions': balanceLinearExpressions,
   'exam11.algebra.inequality-boundary': inequalityBoundary,
   'exam11.advanced-math.quadratic-root': selectedQuadraticRoot,
+  'exam11.advanced-math.quadratic-parameter': quadraticParameterForRepeatedRoot,
   'exam11.advanced-math.vertex-coordinate': quadraticVertexCoordinate,
   'exam11.advanced-math.polynomial-composition': evaluateComposition,
   'exam11.problem-solving-and-data-analysis.weighted-mean': weightedMean,
   'exam11.problem-solving-and-data-analysis.compound-percent-change': compoundPercentChange,
   'exam11.problem-solving-and-data-analysis.ratio-part': ratioPart,
   'exam11.geometry-and-trigonometry.similar-area': similarFigureArea,
+  'exam11.geometry-and-trigonometry.triangle-area': triangleAreaFromAltitude,
   'exam11.geometry-and-trigonometry.coordinate-distance': coordinateDistance,
 });
