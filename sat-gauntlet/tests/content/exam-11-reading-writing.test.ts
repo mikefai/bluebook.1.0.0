@@ -78,4 +78,45 @@ describe('Exam 11 Reading and Writing content contract', () => {
     const question = questions.find((item) => item.id === 'sat11-rw-m2-22')!;
     expect(question.passage).not.toContain(question.choices[question.correctAnswer]);
   });
+
+  it('renders M2-26 with a visible blank followed by a main-clause remainder', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m2-26')!;
+    const sentence = question.stem.match(/[“"]([^”"]*____[^”"]*)[”"]/u)?.[1] ?? '';
+    const remainder = sentence.split('____')[1]?.replace(/^[,\s]+/u, '') ?? '';
+
+    expect(sentence).toContain('____');
+    expect(remainder).toMatch(
+      /^(?:(?:the|a|an|this|that|these|those)\s+)?[a-z][\w’'-]*\s+(?:[a-z]+s|[a-z]+ed|is|are|was|were|has|have|had|will|can|could|would|should|may|might|must|does|do|did)\b/iu,
+    );
+  });
+
+  it('keys M1-08 to the initial stillness and the later rain-driven movement', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m1-08')!;
+    const answer = question.choices[question.correctAnswer];
+
+    expect(answer).toMatch(/(?:first|initial).{0,60}(?:still|stable|unmoved|unchanged|no (?:stake )?movement|did not move|remained in place)/iu);
+    expect(answer).toMatch(/(?:later|after|following).{0,60}rain/iu);
+    expect(answer).toMatch(/(?:two|both|pair)/iu);
+    expect(answer).toMatch(/lower/iu);
+    expect(answer).toMatch(/(?:stake|marker)/iu);
+    expect(answer).toMatch(/(?:shift|move|displace)/iu);
+  });
+
+  it('keys M1-13 to chronology and the unknown adoption outcome', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m1-13')!;
+    const answer = question.choices[question.correctAnswer];
+
+    expect(answer).toMatch(/resident.{0,80}(?:before|ahead of|preced\w*|came first).{0,80}official/iu);
+    expect(answer).toMatch(
+      /(?:(?:not|neither|does not|do not|cannot|unknown|unreported|unclear).{0,80}(?:adopt|choose|select|decision|outcome|final)\w*|(?:adopt|choose|select|decision|outcome|final)\w*.{0,80}(?:not|neither|unknown|unreported|unclear))/iu,
+    );
+  });
+
+  it('keys M2-08 to a causal limitation rather than only restating the observations', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m2-08')!;
+    const answer = question.choices[question.correctAnswer];
+
+    expect(answer).toMatch(/(?:not|no|cannot|can’t|does not|do not|without|unresolved|unclear|insufficient)/iu);
+    expect(answer).toMatch(/(?:caus\w*|attribut\w*|isolat\w*|effect)/iu);
+  });
 });
