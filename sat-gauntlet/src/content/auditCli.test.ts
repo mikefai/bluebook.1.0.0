@@ -481,4 +481,42 @@ describe('content audit CLI result semantics', () => {
       expect(report12.includes(code)).toBe(true);
     }
   });
+
+  it.each([
+    ['prefix-like', (questionId: string) => questionId.slice(0, -1)],
+    ['exact', (questionId: string) => questionId],
+  ] as const)('keeps cross-exam findings out of an unrelated third report with a %s ID collision', async (_kind, collidedId) => {
+    const exam11 = validExam(11);
+    const exam12 = validExam(12);
+    const exam13 = validExam(13);
+    const sourceQuestion = exam11.questions[0]!;
+    const copiedQuestion = {
+      ...sourceQuestion,
+      id: 'sat12-cross-copy-rw-01',
+      examId: 12,
+    } as Question;
+    const copiedExam12 = {
+      ...exam12,
+      questions: exam12.questions.map((question, index) => index === 0 ? copiedQuestion : question),
+    };
+    const unrelatedExam13 = {
+      ...exam13,
+      questions: exam13.questions.map((question, index) => index === 0
+        ? { ...question, id: collidedId(sourceQuestion.id) }
+        : question),
+    };
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({
+      EXAMS: [exam11, copiedExam12, unrelatedExam13],
+    }));
+    const report11 = result.reports['reports/content/exam-11.md']!;
+    const report12 = result.reports['reports/content/exam-12.md']!;
+    const report13 = result.reports['reports/content/exam-13.md']!;
+    const crossExamCodes = ['DUPLICATE_CONTENT', 'RW_PASSAGE_REUSE', 'SIMILARITY_THRESHOLD'];
+
+    for (const code of crossExamCodes) {
+      expect(report11.includes(code)).toBe(true);
+      expect(report12.includes(code)).toBe(true);
+      expect(report13.includes(code)).toBe(false);
+    }
+  });
 });

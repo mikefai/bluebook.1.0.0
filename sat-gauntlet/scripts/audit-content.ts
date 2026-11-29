@@ -120,6 +120,33 @@ function issueKey(issue: ValidationIssue): string {
   return `${issue.code}\0${issue.questionId ?? ''}\0${issue.message}`;
 }
 
+function crossExamIssueOwners(
+  exams: readonly Exam[],
+  fullAuditIssues: readonly ValidationIssue[],
+): Map<string, Set<ExamId>> {
+  const fullAuditKeys = new Set(fullAuditIssues.map(issueKey));
+  const ownersByIssue = new Map<string, Set<ExamId>>();
+
+  // Re-run the shared validator for each structural exam pair. This preserves the actual
+  // participants for cross-exam findings without inferring ownership from IDs in prose.
+  for (let leftIndex = 0; leftIndex < exams.length; leftIndex += 1) {
+    const left = exams[leftIndex]!;
+    for (let rightIndex = leftIndex + 1; rightIndex < exams.length; rightIndex += 1) {
+      const right = exams[rightIndex]!;
+      for (const issue of validateExamSet([left, right]).issues) {
+        const key = issueKey(issue);
+        if (!fullAuditKeys.has(key)) continue;
+        const owners = ownersByIssue.get(key) ?? new Set<ExamId>();
+        owners.add(left.id);
+        owners.add(right.id);
+        ownersByIssue.set(key, owners);
+      }
+    }
+  }
+
+  return ownersByIssue;
+}
+
 /** Audit an already-loaded exam list. This is also the CLI's deterministic result/exit policy. */
 export function runAudit(exams: readonly Exam[]): AuditRunResult {
   if (exams.length === 0) {
@@ -410,14 +437,10 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
   if (options.writeReport && exams.length > 0) {
     const localIssues = new Map<ExamId, ValidationIssue[]>();
     const localIssueOwners = new Map<string, Set<ExamId>>();
-    const questionOwners = new Map<string, Set<ExamId>>();
     for (const exam of exams) {
       const issues = [...validateExam(exam).issues];
       for (const question of exam.questions) {
         if (question.section === 'math') issues.push(...verifyMathQuestion(question, MATH_VALIDATORS));
-        const owners = questionOwners.get(question.id) ?? new Set<ExamId>();
-        owners.add(exam.id);
-        questionOwners.set(question.id, owners);
       }
       localIssues.set(exam.id, issues);
       for (const issue of issues) {
@@ -427,6 +450,7 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
         localIssueOwners.set(key, owners);
       }
     }
+    const crossIssueOwners = crossExamIssueOwners(exams, result.issues);
     for (const exam of exams) {
       const examIssues = [...(localIssues.get(exam.id) ?? [])];
       for (const issue of result.issues) {
@@ -436,20 +460,12 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
           continue;
         }
 
-        const implicatedExams = new Set<ExamId>();
-        if (issue.questionId) {
-          for (const owner of questionOwners.get(issue.questionId) ?? []) implicatedExams.add(owner);
-        }
-        for (const [questionId, owners] of questionOwners) {
-          if (issue.message.includes(questionId)) {
-            for (const owner of owners) implicatedExams.add(owner);
-          }
-        }
-        if (implicatedExams.size === 0 && !issue.questionId) {
+        const implicatedExams = crossIssueOwners.get(issueKey(issue));
+        if (implicatedExams?.has(exam.id)) {
+          examIssues.push(issue);
+        } else if (!implicatedExams && !issue.questionId) {
           // No-questionId quota findings are attached by validateExam above;
           // only truly set-wide findings are shared across the reports.
-          examIssues.push(issue);
-        } else if (implicatedExams.has(exam.id)) {
           examIssues.push(issue);
         }
       }
