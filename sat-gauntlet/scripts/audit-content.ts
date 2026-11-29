@@ -1,6 +1,6 @@
 import { EXAM_BLUEPRINT, EXAM_IDS } from '../src/domain/blueprint';
-import { validateExamSet, validateQuestion } from '../src/domain/validation';
-import { findNearDuplicates } from '../src/domain/similarity';
+import { validateExam, validateExamSet, validateQuestion } from '../src/domain/validation';
+import { findNearDuplicates, normalizeSimilarityText } from '../src/domain/similarity';
 import type { Exam, ExamId, Question, SectionId } from '../src/domain/types';
 import type { ValidationIssue } from '../src/domain/validation';
 import { createReviewReport } from '../src/content/reviewReport';
@@ -101,7 +101,7 @@ export function resolveAuditTargets(options: AuditOptions): readonly string[] {
 function stableIssues(issues: readonly ValidationIssue[]): ValidationIssue[] {
   const unique = new Map<string, ValidationIssue>();
   for (const issue of issues) {
-    const key = `${issue.code}\0${issue.questionId ?? ''}\0${issue.message}`;
+    const key = issueKey(issue);
     if (!unique.has(key)) unique.set(key, issue);
   }
   return [...unique.values()].sort((left, right) => {
@@ -109,6 +109,10 @@ function stableIssues(issues: readonly ValidationIssue[]): ValidationIssue[] {
     const b = `${right.questionId ?? ''}\0${right.code}\0${right.message}`;
     return a < b ? -1 : a > b ? 1 : 0;
   });
+}
+
+function issueKey(issue: ValidationIssue): string {
+  return `${issue.code}\0${issue.questionId ?? ''}\0${issue.message}`;
 }
 
 /** Audit an already-loaded exam list. This is also the CLI's deterministic result/exit policy. */
@@ -159,23 +163,51 @@ function collectExams(moduleValue: unknown, options: AuditOptions): readonly Exa
   return [exam];
 }
 
-function collectSectionQuestions(moduleValues: readonly unknown[], examId: ExamId, section: SectionId): readonly Question[] {
+interface SectionQuestionCollection {
+  readonly questions: readonly Question[];
+  readonly issues: readonly ValidationIssue[];
+}
+
+function collectSectionQuestions(
+  moduleValues: readonly unknown[],
+  examId: ExamId,
+  section: SectionId,
+): SectionQuestionCollection {
   const questions: Question[] = [];
-  for (const moduleValue of moduleValues) {
+  const issues: ValidationIssue[] = [];
+  for (let moduleIndex = 0; moduleIndex < moduleValues.length; moduleIndex += 1) {
+    const moduleValue = moduleValues[moduleIndex];
     if (!isRecord(moduleValue)) throw new TypeError('Section module did not export an object.');
-    const arrays = Object.values(moduleValue).filter(Array.isArray) as unknown[][];
-    for (const question of arrays.flat()) {
+    const arrays = [...new Set(Object.values(moduleValue).filter(Array.isArray) as unknown[][])];
+    if (arrays.length > 1) {
+      throw new TypeError('Ambiguous section exports: module has multiple distinct question arrays.');
+    }
+    const expectedModule = (moduleIndex + 1) as 1 | 2;
+    for (const question of arrays[0] ?? []) {
       if (!isRecord(question) || question.examId !== examId || question.section !== section) {
         throw new TypeError(`Section module contains a malformed or misplaced question for Exam ${examId}.`);
+      }
+      if (question.module !== expectedModule) {
+        issues.push({
+          code: 'SECTION_FILE_OWNERSHIP',
+          severity: 'blocking',
+          ...(typeof question.id === 'string' ? { questionId: question.id } : {}),
+          message: `Question ${String(question.id)} is tagged for module ${String(question.module)} but is exported by module ${expectedModule}'s section file.`,
+        });
       }
       questions.push(question as unknown as Question);
     }
   }
-  return questions;
+  return { questions, issues };
 }
 
-function sectionAudit(questions: readonly Question[], examId: ExamId, section: SectionId): AuditRunResult {
-  const issues: ValidationIssue[] = [];
+function sectionAudit(
+  questions: readonly Question[],
+  examId: ExamId,
+  section: SectionId,
+  sectionIssues: readonly ValidationIssue[] = [],
+): AuditRunResult {
+  const issues: ValidationIssue[] = [...sectionIssues];
   const makeIssue = (code: string, message: string, questionId?: string): ValidationIssue => ({
     code,
     severity: 'blocking',
@@ -209,6 +241,41 @@ function sectionAudit(questions: readonly Question[], examId: ExamId, section: S
   for (const [domain, expected] of Object.entries(domainQuotas)) {
     const actual = questions.filter((question) => question.domain === domain).length;
     if (actual !== expected) issues.push(makeIssue('DOMAIN_QUOTA', `${domain} requires ${expected} questions; found ${actual}.`));
+  }
+  for (const module of [1, 2] as const) {
+    const presentDomains = new Set(questions
+      .filter((question) => question.module === module)
+      .map((question) => question.domain));
+    const missingDomains = Object.keys(domainQuotas).filter((domain) =>
+      !presentDomains.has(domain as Question['domain']));
+    if (missingDomains.length > 0) {
+      const code = section === 'reading-writing' ? 'RW_MODULE_DOMAIN_COVERAGE' : 'MATH_MODULE_DOMAIN_COVERAGE';
+      issues.push(makeIssue(code, `${section} module ${module} is missing domain coverage for: ${missingDomains.join(', ')}.`));
+    }
+  }
+
+  const mcKeys = questions
+    .filter((question) => question.format === 'mc')
+    .map((question) => ({ key: question.correctAnswer, id: question.id }));
+  for (let index = 0; index + 7 < mcKeys.length; index += 1) {
+    if ([0, 1, 2, 3].every((offset) => mcKeys[index + offset]!.key === mcKeys[index + 4 + offset]!.key)) {
+      issues.push(makeIssue('ANSWER_CYCLE', 'An answer-letter sequence repeats as a four-letter cycle.', mcKeys[index]!.id));
+      break;
+    }
+  }
+
+  if (section === 'reading-writing') {
+    const passages = new Map<string, string>();
+    for (const question of questions) {
+      if (question.section !== 'reading-writing') continue;
+      const normalized = normalizeSimilarityText(question.passage);
+      const previous = normalized ? passages.get(normalized) : undefined;
+      if (previous) {
+        issues.push(makeIssue('RW_PASSAGE_REUSE', `Question ${question.id} reuses a normalized passage from ${previous}.`, question.id));
+      } else if (normalized) {
+        passages.set(normalized, question.id);
+      }
+    }
   }
 
   if (section === 'math') {
@@ -280,10 +347,16 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
   }
 
   if (options.section && options.examId !== undefined) {
-    const questions = collectSectionQuestions(modules, options.examId, options.section);
-    const result = sectionAudit(questions, options.examId, options.section);
+    let collection: SectionQuestionCollection;
+    try {
+      collection = collectSectionQuestions(modules, options.examId, options.section);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { exitCode: 1, output: `Unable to load audit content: ${message}`, issues: [], reports: {} };
+    }
+    const result = sectionAudit(collection.questions, options.examId, options.section, collection.issues);
     const reports = options.writeReport
-      ? { [reportFileName(options)!]: createReviewReport({ id: options.examId, title: `Exam ${options.examId} ${options.section}`, questions }, result.issues) }
+      ? { [reportFileName(options)!]: createReviewReport({ id: options.examId, title: `Exam ${options.examId} ${options.section}`, questions: collection.questions }, result.issues) }
       : {};
     return { ...result, reports };
   }
@@ -298,12 +371,33 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
   const result = runAudit(exams);
   const reports: Record<string, string> = {};
   if (options.writeReport && exams.length > 0) {
-    const idsByQuestion = new Map<string, ExamId>();
-    for (const exam of exams) for (const question of exam.questions) idsByQuestion.set(question.id, exam.id);
+    const localIssues = new Map<ExamId, ValidationIssue[]>();
+    const questionOwners = new Map<string, Set<ExamId>>();
+    const localIssueKeys = new Set<string>();
     for (const exam of exams) {
-      const examIssues = result.issues.filter((issue) => !issue.questionId || idsByQuestion.get(issue.questionId) === exam.id);
+      const issues = [...validateExam(exam).issues];
+      for (const question of exam.questions) {
+        if (question.section === 'math') issues.push(...verifyMathQuestion(question, MATH_VALIDATORS));
+        const owners = questionOwners.get(question.id) ?? new Set<ExamId>();
+        owners.add(exam.id);
+        questionOwners.set(question.id, owners);
+      }
+      localIssues.set(exam.id, issues);
+      for (const issue of issues) localIssueKeys.add(issueKey(issue));
+    }
+    for (const exam of exams) {
+      const examIssues = [...(localIssues.get(exam.id) ?? [])];
+      for (const issue of result.issues) {
+        if (issue.questionId) {
+          if (questionOwners.get(issue.questionId)?.has(exam.id)) examIssues.push(issue);
+        } else if (!localIssueKeys.has(issueKey(issue))) {
+          // No-questionId quota findings are attached by validateExam above;
+          // only truly set-wide findings are shared across the reports.
+          examIssues.push(issue);
+        }
+      }
       const file = options.all ? `reports/content/exam-${exam.id}.md` : reportFileName(options)!;
-      reports[file] = createReviewReport(exam, examIssues);
+      reports[file] = createReviewReport(exam, stableIssues(examIssues));
     }
   } else if (options.writeReport && exams.length === 0) {
     reports['reports/content/full-audit.md'] = '# Content audit\n\nLoaded exams: 0\nNo exam content has been authored yet; audit completion is pending.\n';

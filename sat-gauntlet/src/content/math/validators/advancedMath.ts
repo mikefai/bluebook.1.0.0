@@ -1,6 +1,7 @@
 import type { MathValidator, MathValidatorResult } from '../validatorRegistry';
 import {
   addRationals,
+  compareRationals,
   divideRationals,
   formatRational,
   multiplyRationals,
@@ -47,10 +48,15 @@ const selectedQuadraticRoot: MathValidator = (input) => {
   );
   const root = sqrtRationalExact(discriminant);
   if (!root) throw new RangeError('The quadratic discriminant must have an exact rational square root.');
-  const signedRoot = selection === 'minimum' ? negateRational(root) : root;
-  const numerator = addRationals(negateRational(b), signedRoot);
   const denominator = multiplyRationals(parseRational(2), a);
-  return spr(divideRationals(numerator, denominator));
+  const center = divideRationals(negateRational(b), denominator);
+  const offset = divideRationals(root, denominator);
+  const firstRoot = addRationals(center, negateRational(offset));
+  const secondRoot = addRationals(center, offset);
+  const [minimum, maximum] = compareRationals(firstRoot, secondRoot) <= 0
+    ? [firstRoot, secondRoot]
+    : [secondRoot, firstRoot];
+  return spr(selection === 'minimum' ? minimum : maximum);
 };
 
 const evaluatePolynomial: MathValidator = (input) => {

@@ -5,7 +5,9 @@ import type {
   Question,
 } from '../domain/types';
 
-export type McQuestionInput = Omit<MultipleChoiceQuestion, 'format'>;
+type WithoutMcFormat<T> = T extends MultipleChoiceQuestion ? Omit<T, 'format'> : never;
+
+export type McQuestionInput = WithoutMcFormat<MultipleChoiceQuestion>;
 export type SprQuestionInput = Omit<MathSprQuestion, 'format'>;
 
 function assertValid(question: Question): void {

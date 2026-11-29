@@ -35,19 +35,49 @@ describe('independent math validator registry', () => {
 
   it('recomputes a multiple-choice answer instead of trusting the stored key', () => {
     const registryWithFixture = registerMathValidators([
-      ['fixture.answer-from-args', (args) => ({
-        format: 'mc' as const,
-        correctAnswer: (args as { readonly recomputedKey: 'A' | 'B' | 'C' | 'D' }).recomputedKey,
-      })],
+      ['fixture.product-choice', (input) => {
+        const args = input as {
+          readonly left: number;
+          readonly right: number;
+          readonly choices: Readonly<Record<'A' | 'B' | 'C' | 'D', string>>;
+        };
+        const result = args.left * args.right;
+        const match = Object.entries(args.choices).find(([, choice]) => Number(choice) === result);
+        if (!match) throw new Error('No choice matches the computed product.');
+        return { format: 'mc' as const, correctAnswer: match[0] as 'A' | 'B' | 'C' | 'D' };
+      }],
     ]);
-    const wrongKey = validMathQuestion({
-      validatorId: 'fixture.answer-from-args',
-      validatorArgs: { recomputedKey: 'C' },
-      correctAnswer: 'D',
+    const question = validMathQuestion({
+      validatorId: 'fixture.product-choice',
+      validatorArgs: {
+        left: 7,
+        right: 6,
+        choices: { A: '40', B: '42', C: '48', D: '54' },
+      },
+      choices: { A: '40', B: '42', C: '48', D: '54' },
+      correctAnswer: 'B',
     });
+    const wrongKey = { ...question, correctAnswer: 'C' as const };
 
+    expect(verifyMathQuestion(question, registryWithFixture).map((issue) => issue.code))
+      .not.toContain('MATH_KEY_MISMATCH');
     expect(verifyMathQuestion(wrongKey, registryWithFixture).map((issue) => issue.code))
       .toContain('MATH_KEY_MISMATCH');
+  });
+
+  it.each([
+    ['minimum', '-1'],
+    ['maximum', '1'],
+  ] as const)('orders quadratic roots numerically for %s with a negative leading coefficient', (selection, answer) => {
+    const question = validSprQuestion({
+      domain: 'advanced-math',
+      validatorId: 'advanced-math.quadratic-roots',
+      validatorArgs: { a: -1, b: 0, c: 1, selection },
+      acceptedAnswers: [answer],
+    });
+
+    expect(verifyMathQuestion(question, registry()).map((issue) => issue.code))
+      .not.toContain('MATH_KEY_MISMATCH');
   });
 
   it.each([
