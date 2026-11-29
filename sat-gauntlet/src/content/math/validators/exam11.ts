@@ -95,7 +95,18 @@ const balanceLinearExpressions: MathValidator = (input) => {
   if (slopeDifference.numerator === 0n) throw new RangeError('Exam 11 expressions must have different slopes.');
   const leftIntercept = addRationals(multiplyRationals(leftSlope, leftShift), leftConstant);
   const rightIntercept = addRationals(multiplyRationals(rightSlope, rightShift), rightConstant);
-  return result(divideRationals(subtractRationals(rightIntercept, leftIntercept), slopeDifference), args);
+  const matchingInput = divideRationals(subtractRationals(rightIntercept, leftIntercept), slopeDifference);
+  if (args.answerMode === 'common-value') {
+    const commonValue = addRationals(
+      multiplyRationals(leftSlope, addRationals(matchingInput, leftShift)),
+      leftConstant,
+    );
+    return result(commonValue, args);
+  }
+  if (args.answerMode !== undefined && args.answerMode !== 'input') {
+    throw new TypeError('Exam 11 balance-expression answer mode must be input or common-value.');
+  }
+  return result(matchingInput, args);
 };
 
 const inequalityBoundary: MathValidator = (input) => {
@@ -109,7 +120,9 @@ const inequalityBoundary: MathValidator = (input) => {
   const variableOffset = optionalRationalArg(args, 'variableOffset', '0');
   if (variableMultiplier.numerator === 0n) throw new RangeError('Exam 11 variable transform cannot have zero scale.');
   const xBoundary = divideRationals(subtractRationals(innerBoundary, variableOffset), variableMultiplier);
-  return result(xBoundary, args);
+  const answerMultiplier = optionalRationalArg(args, 'answerMultiplier', '1');
+  const answerOffset = optionalRationalArg(args, 'answerOffset', '0');
+  return result(addRationals(multiplyRationals(xBoundary, answerMultiplier), answerOffset), args);
 };
 
 const selectedQuadraticRoot: MathValidator = (input) => {
@@ -138,7 +151,10 @@ const selectedQuadraticRoot: MathValidator = (input) => {
   const variableMultiplier = optionalRationalArg(args, 'variableMultiplier', '1');
   const variableOffset = optionalRationalArg(args, 'variableOffset', '0');
   if (variableMultiplier.numerator === 0n) throw new RangeError('Exam 11 variable transform cannot have zero scale.');
-  return result(divideRationals(subtractRationals(selectedRoot, variableOffset), variableMultiplier), args);
+  const selectedInput = divideRationals(subtractRationals(selectedRoot, variableOffset), variableMultiplier);
+  const answerMultiplier = optionalRationalArg(args, 'answerMultiplier', '1');
+  const answerOffset = optionalRationalArg(args, 'answerOffset', '0');
+  return result(addRationals(multiplyRationals(selectedInput, answerMultiplier), answerOffset), args);
 };
 
 const quadraticParameterForRepeatedRoot: MathValidator = (input) => {

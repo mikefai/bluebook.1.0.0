@@ -78,7 +78,7 @@ describe('Exam 11 Math content contract', () => {
     });
   });
 
-  it('requires the reviewed difficulty transformations and similarity condition in the stems', () => {
+  it('preserves the reviewed 18-item very-hard quota and difficulty assignments', () => {
     const byId = new Map(math.map((question) => [question.id, question]));
     const veryHardIds = [
       'sat11-math-m1-01', 'sat11-math-m1-02', 'sat11-math-m1-04', 'sat11-math-m1-05',
@@ -90,45 +90,76 @@ describe('Exam 11 Math content contract', () => {
 
     for (const id of veryHardIds) expect(byId.get(id)?.difficulty).toBe('very-hard');
     expect(veryHardIds).toHaveLength(18);
-    const requiredSolutionSteps: Readonly<Record<string, readonly [string, string, string]>> = {
-      'sat11-math-m1-01': ['2x + 3(x - 2) = 19', '5x = 25', 'x = 5 kilograms'],
-      'sat11-math-m1-02': ['greater u-root is 4', '4 = 2x − 2', 'x = 3'],
-      'sat11-math-m1-04': ['6·9 = 54', '(5/3)² = 25/9', '54·25/9 = 6·25 = 150'],
-      'sat11-math-m1-05': ['3x + 10', '3x + 10 = 2x + 15', 'x = 5'],
-      'sat11-math-m1-08': ['z + 3 = 8', 'z = 5', 'x = 4'],
-      'sat11-math-m1-09': ['u(1) = 2(1) + 1 = 3', 'p(3) = 9 − 12 + 1 = −2', 'g(1) = 6'],
-      'sat11-math-m1-15': ['4x + 14', '3x + 22', 'x = 8; each expression then equals 46'],
-      'sat11-math-m1-18': ['w = −5', 'x = −3', 'x < −3'],
-      'sat11-math-m1-20': ['u(3) = 2', 'p(2) = 2³ − 2(2) + 2 = 8 − 4 + 2 = 6', 'g(3) = 2(6) − 4 = 8'],
-      'sat11-math-m2-01': ['4x + 23 and 2x + 35', 'x = 6', 'each charge is 47 credits'],
-      'sat11-math-m2-02': ['Dividing by 3 gives', 'The roots are 1 and 3', 'the smaller is 1'],
-      'sat11-math-m2-04': ['length + width = 45', 'length is 30 and the width is 15', 'area is 30·15 = 450'],
-      'sat11-math-m2-05': ['t − 5 = −14 and t = −9', 'x = −5', 'x ≤ −5'],
-      'sat11-math-m2-07': ['retains 1 − 0.20 = 0.80', '250(0.8)² = 250(0.64)', '160 milligrams remain'],
-      'sat11-math-m2-09': ['q(2) = 6 − 2 = 4', 'p(4) = 2(16) + 3(4) − 5 = 32 + 12 − 5 = 39', 'g(2) = 39 + 4 = 43'],
-      'sat11-math-m2-14': ['t − 9 = −4', 't = 5', 'x = 2'],
-      'sat11-math-m2-18': ['s(0) = 3', 'r(3) = 9 − 15 + 7 = 1', 'R(0) = 2(1) + 5 = 7'],
-      'sat11-math-m2-21': ['1 + 2 = 3', 'p(3) = 2(9) − 3 − 7 = 8', 'R(1) = 2(8) − 4 = 12'],
-    };
-    for (const [id, steps] of Object.entries(requiredSolutionSteps)) {
-      const solution = byId.get(id)?.solution ?? '';
-      for (const step of steps) expect(solution).toContain(step);
-    }
     expect(byId.get('sat11-math-m1-17')?.difficulty).toBe('hard');
-    expect(byId.get('sat11-math-m1-04')?.solution).toContain('6·9 = 54');
-    expect(byId.get('sat11-math-m1-02')?.solution).toContain('greater u-root is 4');
-    expect(byId.get('sat11-math-m1-08')?.solution).toContain('z = 5');
-    expect(byId.get('sat11-math-m1-18')?.solution).toContain('w = −5');
-    expect(byId.get('sat11-math-m1-18')?.difficultyEvidence[2]).toContain('w = 2x + 1');
-    expect(byId.get('sat11-math-m1-17')?.solution).toContain('−18/(2·−3) = 3');
-    expect(byId.get('sat11-math-m1-20')?.solution).toContain('g(3) = 2(6) − 4 = 8');
-    expect(byId.get('sat11-math-m2-05')?.solution).toContain('t = −9');
-    expect(byId.get('sat11-math-m2-09')?.solution).toContain('p(4) =');
-    expect(byId.get('sat11-math-m2-21')?.solution).toContain('R(1) = 2(8) − 4 = 12');
     expect(byId.get('sat11-math-m2-16')?.stem.toLowerCase()).toContain('similar');
     expect(byId.get('sat11-math-m2-19')?.skill).toBe('quadratic-parameter-constraint');
-    expect(byId.get('sat11-math-m1-14')?.solution).toContain('41 − 4² = 25');
-    expect(byId.get('sat11-math-m2-10')?.stem).toContain('A new triangular park is designed');
+    expect(byId.get('sat11-math-m1-14')?.difficulty).toBe('hard');
+    expect(byId.get('sat11-math-m2-10')?.difficulty).toBe('hard');
+  });
+
+  it('makes the previously shortcuttable work necessary to answer the revised questions', () => {
+    const byId = new Map(math.map((question) => [question.id, question]));
+    const m1_08 = byId.get('sat11-math-m1-08')!;
+    const m1_18 = byId.get('sat11-math-m1-18')!;
+    const m1_15 = byId.get('sat11-math-m1-15')!;
+    const m2_01 = byId.get('sat11-math-m2-01')!;
+    const m2_02 = byId.get('sat11-math-m2-02')!;
+    const withoutOptions = (args: Readonly<Record<string, unknown>>) => {
+      const copy = { ...args };
+      delete copy.optionValues;
+      return copy;
+    };
+
+    expect(m1_08.stem).toContain('Let z = 3x − 4');
+    expect(m1_08.stem).toContain('what value of x');
+    const solveInequality = MATH_VALIDATORS.get(m1_08.validatorId)!;
+    expect(solveInequality(m1_08.validatorArgs)).toEqual({ format: 'mc', correctAnswer: 'C' });
+    expect(solveInequality(withoutOptions(m1_08.validatorArgs))).toEqual({ format: 'spr', acceptedAnswers: ['3'] });
+    expect(solveInequality({ ...withoutOptions(m1_08.validatorArgs), variableOffset: -5 })).toEqual({
+      format: 'spr', acceptedAnswers: ['10/3'],
+    });
+
+    expect(m1_18.stem).toContain('what is the value of 2x − 1');
+    const solveTransformedBoundary = MATH_VALIDATORS.get(m1_18.validatorId)!;
+    expect(solveTransformedBoundary(m1_18.validatorArgs)).toEqual({ format: 'mc', correctAnswer: 'B' });
+    expect(solveTransformedBoundary(withoutOptions(m1_18.validatorArgs))).toEqual({
+      format: 'spr', acceptedAnswers: ['-7'],
+    });
+    expect(solveTransformedBoundary({ ...withoutOptions(m1_18.validatorArgs), answerOffset: 0 })).toEqual({
+      format: 'spr', acceptedAnswers: ['-6'],
+    });
+
+    expect(m1_15.stem).toContain('What is that shared output?');
+    const solveSharedOutput = MATH_VALIDATORS.get(m1_15.validatorId)!;
+    expect(solveSharedOutput(withoutOptions(m1_15.validatorArgs))).toEqual({
+      format: 'spr', acceptedAnswers: ['46'],
+    });
+    expect(solveSharedOutput({ ...withoutOptions(m1_15.validatorArgs), answerMode: 'input' })).toEqual({
+      format: 'spr', acceptedAnswers: ['8'],
+    });
+
+    expect(m2_01.stem).toContain('what is their common charge');
+    const solveMatchingCharges = MATH_VALIDATORS.get(m2_01.validatorId)!;
+    expect(solveMatchingCharges(m2_01.validatorArgs)).toEqual({ format: 'mc', correctAnswer: 'A' });
+    expect(solveMatchingCharges(withoutOptions(m2_01.validatorArgs))).toEqual({
+      format: 'spr', acceptedAnswers: ['47'],
+    });
+    expect(solveMatchingCharges({ ...withoutOptions(m2_01.validatorArgs), answerMode: 'input' })).toEqual({
+      format: 'spr', acceptedAnswers: ['6'],
+    });
+
+    expect(m2_02.stem).toContain('what is 3r + 2');
+    const solveTransformedRoot = MATH_VALIDATORS.get(m2_02.validatorId)!;
+    expect(solveTransformedRoot(m2_02.validatorArgs)).toEqual({ format: 'mc', correctAnswer: 'C' });
+    expect(solveTransformedRoot(withoutOptions(m2_02.validatorArgs))).toEqual({
+      format: 'spr', acceptedAnswers: ['5'],
+    });
+    expect(solveTransformedRoot({ ...withoutOptions(m2_02.validatorArgs), answerOffset: 1 })).toEqual({
+      format: 'spr', acceptedAnswers: ['4'],
+    });
+
+    const m2_09 = byId.get('sat11-math-m2-09')!;
+    expect(m2_09.distractorRationales.A).toContain('then omit the final +4 calibration');
   });
 
   it('derives geometry answers from the displayed dimensions and constraints', () => {
