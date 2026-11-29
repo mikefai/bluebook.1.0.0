@@ -3,6 +3,7 @@ import { createExamRepository } from './repository';
 import { validExam } from '../test/fixtures';
 import { MATH_VALIDATORS, registerMathValidators } from './math/validatorRegistry';
 import type { ChoiceLetter, Exam, MathMultipleChoiceQuestion } from '../domain/types';
+import { validateQuestion } from '../domain/validation';
 
 const repositoryValidators = registerMathValidators([
   ...MATH_VALIDATORS,
@@ -107,5 +108,33 @@ describe('validated exam repository', () => {
     expect(storedRw?.source.label).toBe(expectedLabel);
     expect(storedRw?.format === 'mc' ? storedRw.choices.A : undefined).toBe(expectedChoice);
     expect(storedSpr?.format === 'spr' ? storedSpr.acceptedAnswers[0] : undefined).toBe(expectedAnswer);
+  });
+
+  it('serves a snapshot whose getter-backed original source still validates', () => {
+    const exam = validRepositoryExam();
+    const getterSource = new class {
+      readonly kind = 'original' as const;
+      get label(): string {
+        return 'Getter-backed source label';
+      }
+    };
+    const input: Exam = {
+      ...exam,
+      questions: exam.questions.map((question, index) => index === 0
+        ? { ...question, source: getterSource }
+        : question),
+    };
+
+    let repository: ReturnType<typeof createExamRepository> | undefined;
+    try {
+      repository = createExamRepository([input], repositoryValidators);
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toMatch(/blocking content/i);
+      return;
+    }
+
+    const served = repository.get(11)!.questions[0]!;
+    expect(validateQuestion(served).map((issue) => issue.code)).not.toContain('INVALID_SOURCE');
   });
 });

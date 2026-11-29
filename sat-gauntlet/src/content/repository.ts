@@ -22,8 +22,9 @@ export function createExamRepository(
   exams: readonly Exam[],
   validators: ValidatorRegistry = MATH_VALIDATORS,
 ): ExamRepository {
-  const report = validateExamSet(exams);
-  const mathIssues = exams.flatMap((exam) => exam.questions.flatMap((question) =>
+  const snapshots = exams.map((exam) => immutableSnapshot(exam));
+  const report = validateExamSet(snapshots);
+  const mathIssues = snapshots.flatMap((exam) => exam.questions.flatMap((question) =>
     question.section === 'math' ? verifyMathQuestion(question, validators) : []));
   const blocking = [...report.blocking, ...mathIssues.filter((entry) => entry.severity === 'blocking')];
   if (blocking.length > 0) {
@@ -32,7 +33,6 @@ export function createExamRepository(
   }
 
   const byId = new Map<ExamId, Exam>();
-  const snapshots = exams.map((exam) => immutableSnapshot(exam));
   for (const exam of snapshots) byId.set(exam.id, exam);
   const summaries: readonly ExamSummary[] = Object.freeze(
     [...snapshots]

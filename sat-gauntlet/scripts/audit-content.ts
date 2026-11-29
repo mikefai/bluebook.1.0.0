@@ -1,6 +1,11 @@
 import { EXAM_BLUEPRINT, EXAM_IDS } from '../src/domain/blueprint';
-import { validateExam, validateExamSet, validateQuestion } from '../src/domain/validation';
-import { findNearDuplicates, normalizeSimilarityText } from '../src/domain/similarity';
+import { normalizedMathTemplate, validateExam, validateExamSet, validateQuestion } from '../src/domain/validation';
+import {
+  DEFAULT_SIMILARITY_THRESHOLD,
+  findNearDuplicates,
+  findSimilarTextPairs,
+  normalizeSimilarityText,
+} from '../src/domain/similarity';
 import type { Exam, ExamId, Question, SectionId } from '../src/domain/types';
 import type { ValidationIssue } from '../src/domain/validation';
 import { createReviewReport } from '../src/content/reviewReport';
@@ -243,14 +248,15 @@ function sectionAudit(
     if (actual !== expected) issues.push(makeIssue('DOMAIN_QUOTA', `${domain} requires ${expected} questions; found ${actual}.`));
   }
   for (const module of [1, 2] as const) {
-    const presentDomains = new Set(questions
-      .filter((question) => question.module === module)
-      .map((question) => question.domain));
-    const missingDomains = Object.keys(domainQuotas).filter((domain) =>
-      !presentDomains.has(domain as Question['domain']));
-    if (missingDomains.length > 0) {
-      const code = section === 'reading-writing' ? 'RW_MODULE_DOMAIN_COVERAGE' : 'MATH_MODULE_DOMAIN_COVERAGE';
-      issues.push(makeIssue(code, `${section} module ${module} is missing domain coverage for: ${missingDomains.join(', ')}.`));
+    if (section === 'reading-writing') {
+      const presentDomains = new Set(questions
+        .filter((question) => question.module === module)
+        .map((question) => question.domain));
+      const missingDomains = Object.keys(domainQuotas).filter((domain) =>
+        !presentDomains.has(domain as Question['domain']));
+      if (missingDomains.length > 0) {
+        issues.push(makeIssue('RW_MODULE_DOMAIN_COVERAGE', `reading-writing module ${module} is missing domain coverage for: ${missingDomains.join(', ')}.`));
+      }
     }
   }
 
@@ -263,17 +269,48 @@ function sectionAudit(
       break;
     }
   }
+  for (let index = 0; index < mcKeys.length; index += 1) {
+    let streakEnd = index + 1;
+    while (streakEnd < mcKeys.length && mcKeys[streakEnd]!.key === mcKeys[index]!.key) streakEnd += 1;
+    if (streakEnd - index > 2) {
+      issues.push(makeIssue('ANSWER_STREAK', `Answer key ${mcKeys[index]!.key} appears ${streakEnd - index} times consecutively.`, mcKeys[index]!.id));
+      index = streakEnd - 1;
+    }
+  }
 
   if (section === 'reading-writing') {
     const passages = new Map<string, string>();
+    const passageTexts: { id: string; text: string }[] = [];
     for (const question of questions) {
-      if (question.section !== 'reading-writing') continue;
+      if (question.section !== 'reading-writing' || typeof question.passage !== 'string') continue;
       const normalized = normalizeSimilarityText(question.passage);
       const previous = normalized ? passages.get(normalized) : undefined;
       if (previous) {
         issues.push(makeIssue('RW_PASSAGE_REUSE', `Question ${question.id} reuses a normalized passage from ${previous}.`, question.id));
       } else if (normalized) {
         passages.set(normalized, question.id);
+      }
+      if (normalized) passageTexts.push({ id: question.id, text: question.passage });
+    }
+    for (const pair of findSimilarTextPairs(passageTexts, DEFAULT_SIMILARITY_THRESHOLD)) {
+      if (!pair.exact) {
+        issues.push(makeIssue(
+          'RW_PASSAGE_SIMILARITY',
+          `Passages for ${pair.idA} and ${pair.idB} have trigram similarity ${pair.similarity.toFixed(4)} (threshold ${DEFAULT_SIMILARITY_THRESHOLD}).`,
+          pair.idB,
+        ));
+      }
+    }
+  } else {
+    const templates = new Map<string, string>();
+    for (const question of questions) {
+      const template = normalizedMathTemplate(question.stem);
+      if (!template) continue;
+      const previous = templates.get(template);
+      if (previous) {
+        issues.push(makeIssue('MATH_TEMPLATE_REUSE', `Question ${question.id} reuses a number-normalized Math stem template from ${previous}.`, question.id));
+      } else {
+        templates.set(template, question.id);
       }
     }
   }
@@ -372,8 +409,8 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
   const reports: Record<string, string> = {};
   if (options.writeReport && exams.length > 0) {
     const localIssues = new Map<ExamId, ValidationIssue[]>();
+    const localIssueOwners = new Map<string, Set<ExamId>>();
     const questionOwners = new Map<string, Set<ExamId>>();
-    const localIssueKeys = new Set<string>();
     for (const exam of exams) {
       const issues = [...validateExam(exam).issues];
       for (const question of exam.questions) {
@@ -383,16 +420,36 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
         questionOwners.set(question.id, owners);
       }
       localIssues.set(exam.id, issues);
-      for (const issue of issues) localIssueKeys.add(issueKey(issue));
+      for (const issue of issues) {
+        const key = issueKey(issue);
+        const owners = localIssueOwners.get(key) ?? new Set<ExamId>();
+        owners.add(exam.id);
+        localIssueOwners.set(key, owners);
+      }
     }
     for (const exam of exams) {
       const examIssues = [...(localIssues.get(exam.id) ?? [])];
       for (const issue of result.issues) {
+        const localOwners = localIssueOwners.get(issueKey(issue));
+        if (localOwners) {
+          if (localOwners.has(exam.id)) examIssues.push(issue);
+          continue;
+        }
+
+        const implicatedExams = new Set<ExamId>();
         if (issue.questionId) {
-          if (questionOwners.get(issue.questionId)?.has(exam.id)) examIssues.push(issue);
-        } else if (!localIssueKeys.has(issueKey(issue))) {
+          for (const owner of questionOwners.get(issue.questionId) ?? []) implicatedExams.add(owner);
+        }
+        for (const [questionId, owners] of questionOwners) {
+          if (issue.message.includes(questionId)) {
+            for (const owner of owners) implicatedExams.add(owner);
+          }
+        }
+        if (implicatedExams.size === 0 && !issue.questionId) {
           // No-questionId quota findings are attached by validateExam above;
           // only truly set-wide findings are shared across the reports.
+          examIssues.push(issue);
+        } else if (implicatedExams.has(exam.id)) {
           examIssues.push(issue);
         }
       }

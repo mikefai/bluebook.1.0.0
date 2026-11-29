@@ -6,11 +6,17 @@ import {
   runAuditCli,
 } from '../../scripts/audit-content';
 import { validExam } from '../test/fixtures';
+import { MATH_VALIDATORS } from './math/validatorRegistry';
+import type { MathValidator } from './math/validatorRegistry';
+import { tokenTrigramJaccard } from '../domain/similarity';
 import type {
   ChoiceLetter,
   Exam,
+  Question,
   ReadingWritingMultipleChoiceQuestion,
 } from '../domain/types';
+
+type MathQuestion = Extract<Question, { readonly section: 'math' }>;
 
 const letters: readonly ChoiceLetter[] = ['A', 'B', 'C', 'D'];
 
@@ -25,9 +31,49 @@ function rationalesFor(correctAnswer: ChoiceLetter): Partial<Record<ChoiceLetter
   ) as Partial<Record<ChoiceLetter, string>>;
 }
 
-function runReadingWritingAudit(module1: unknown, module2: unknown) {
-  return runAuditCli(['--exam', '11', '--section', 'reading-writing'], async (specifier) =>
+function runReadingWritingAudit(module1: unknown, module2: unknown, extraArgs: readonly string[] = []) {
+  return runAuditCli(['--exam', '11', '--section', 'reading-writing', ...extraArgs], async (specifier) =>
     specifier.endsWith('readingWritingModule1.ts') ? module1 : module2);
+}
+
+function runMathAudit(module1: unknown, module2: unknown) {
+  return runAuditCli(['--exam', '11', '--section', 'math'], async (specifier) =>
+    specifier.endsWith('mathModule1.ts') ? module1 : module2);
+}
+
+const numericChoiceSolver: MathValidator = (input) => {
+  const args = input as {
+    readonly left: number;
+    readonly right: number;
+    readonly choiceValues: Readonly<Record<ChoiceLetter, number>>;
+  };
+  const answer = Object.entries(args.choiceValues)
+    .find(([, value]) => args.left * args.right === value)?.[0];
+  if (!answer) throw new Error('No Math choice matches the calculated product.');
+  return { format: 'mc', correctAnswer: answer as ChoiceLetter };
+};
+
+function independentlySolvableMathQuestions(exam: Exam = validExam()): MathQuestion[] {
+  const choiceValues: Readonly<Record<ChoiceLetter, number>> = { A: 1, B: 2, C: 3, D: 4 };
+  return exam.questions.filter((question): question is MathQuestion => question.section === 'math').map((question) => {
+    if (question.format === 'mc') {
+      return {
+        ...question,
+        validatorId: 'test.section.numeric-choice',
+        validatorArgs: {
+          left: 1,
+          right: choiceValues[question.correctAnswer],
+          choiceValues,
+        },
+      };
+    }
+    const answer = question.acceptedAnswers[0]!;
+    return {
+      ...question,
+      validatorId: 'algebra.linear-equation',
+      validatorArgs: { a: 1, b: `-${answer}` },
+    };
+  });
 }
 
 describe('content audit CLI result semantics', () => {
@@ -200,6 +246,120 @@ describe('content audit CLI result semantics', () => {
     expect(result.issues.map((issue) => issue.code)).toContain('ANSWER_CYCLE');
   });
 
+  it('rejects a three-answer streak even when total key counts stay balanced', async () => {
+    const questions = readingWritingQuestions();
+    const keys = questions.map((question) => question.correctAnswer);
+    keys[0] = 'A';
+    keys[1] = 'A';
+    keys[2] = 'A';
+    keys[4] = 'B';
+    keys[8] = 'C';
+    const balanced = questions.map((question, index) => ({
+      ...question,
+      correctAnswer: keys[index]!,
+      distractorRationales: rationalesFor(keys[index]!),
+    }));
+    const counts = (items: readonly ReadingWritingMultipleChoiceQuestion[]) =>
+      Object.fromEntries(letters.map((letter) => [letter, items.filter((question) => question.correctAnswer === letter).length]));
+
+    expect(counts(balanced)).toEqual(counts(questions));
+    const result = await runReadingWritingAudit(
+      { EXAM_11_RW_MODULE_1: balanced.filter((question) => question.module === 1) },
+      { EXAM_11_RW_MODULE_2: balanced.filter((question) => question.module === 2) },
+    );
+
+    expect(result.issues.map((issue) => issue.code)).toContain('ANSWER_STREAK');
+  });
+
+  it('compares near-identical passage text independently of different stems', async () => {
+    const questions = readingWritingQuestions();
+    const words = Array.from({ length: 35 }, (_, index) => `passageword${index}`);
+    const firstPassage = words.join(' ');
+    const changedWords = [...words];
+    changedWords[15] = 'replacementalpha';
+    changedWords[16] = 'replacementbravo';
+    const secondPassage = changedWords.join(' ');
+    expect(tokenTrigramJaccard(firstPassage, secondPassage)).toBeGreaterThanOrEqual(0.78);
+    const nearDuplicates = questions.map((question, index) => index === 0
+      ? { ...question, passage: firstPassage, stem: 'Which relation follows from the cited evidence?' }
+      : index === 1
+        ? { ...question, passage: secondPassage, stem: 'What conclusion does the experimental record support?' }
+        : question);
+
+    const result = await runReadingWritingAudit(
+      { EXAM_11_RW_MODULE_1: nearDuplicates.filter((question) => question.module === 1) },
+      { EXAM_11_RW_MODULE_2: nearDuplicates.filter((question) => question.module === 2) },
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.issues.some((issue) =>
+      issue.code === 'RW_PASSAGE_SIMILARITY' || issue.code === 'SIMILARITY_THRESHOLD')).toBe(true);
+  });
+
+  it('reports Math template reuse for number-swapped stems in section mode', async () => {
+    const questions = independentlySolvableMathQuestions().map((question, index) => index === 0
+      ? { ...question, stem: 'Solve 2x + 3 = 7.' }
+      : index === 1
+        ? { ...question, stem: 'Solve 5x + 6 = 16.' }
+        : question);
+
+    const result = await runMathAudit(
+      { EXAM_11_MATH_MODULE_1: questions.filter((question) => question.module === 1) },
+      { EXAM_11_MATH_MODULE_2: questions.filter((question) => question.module === 2) },
+    );
+
+    expect(result.issues.map((issue) => issue.code)).toContain('MATH_TEMPLATE_REUSE');
+  });
+
+  it('accepts a quota-valid Math allocation without requiring each module to cover every domain', async () => {
+    const validatorId = 'test.section.numeric-choice';
+    const mutableRegistry = MATH_VALIDATORS as unknown as Map<string, MathValidator>;
+    mutableRegistry.set(validatorId, numericChoiceSolver);
+    try {
+      const questions = independentlySolvableMathQuestions();
+      const module1 = questions.filter((question) => question.module === 1);
+      const module2 = questions.filter((question) => question.module === 2);
+      const movedGeometryIds = new Set(module1
+        .filter((question) => question.domain === 'geometry-and-trigonometry')
+        .slice(0, 3)
+        .map((question) => question.id));
+      const movedAlgebraIds = new Set(module2
+        .filter((question) => question.domain === 'algebra')
+        .slice(0, 3)
+        .map((question) => question.id));
+      const rebalancedModule1 = module1.map((question) => movedGeometryIds.has(question.id)
+        ? { ...question, domain: 'algebra' as const }
+        : question);
+      const rebalancedModule2 = module2.map((question) => movedAlgebraIds.has(question.id)
+        ? { ...question, domain: 'geometry-and-trigonometry' as const }
+        : question);
+      const result = await runMathAudit(
+        { EXAM_11_MATH_MODULE_1: rebalancedModule1 },
+        { EXAM_11_MATH_MODULE_2: rebalancedModule2 },
+      );
+
+      expect(result.issues.map((issue) => issue.code)).not.toContain('MATH_MODULE_DOMAIN_COVERAGE');
+      expect(result.exitCode).toBe(0);
+    } finally {
+      mutableRegistry.delete(validatorId);
+    }
+  });
+
+  it('returns a blocking report instead of throwing for a missing passage', async () => {
+    const questions = readingWritingQuestions().map((question, index) => index === 0
+      ? { ...question, passage: undefined as unknown as string }
+      : question);
+    const result = await runReadingWritingAudit(
+      { EXAM_11_RW_MODULE_1: questions.filter((question) => question.module === 1) },
+      { EXAM_11_RW_MODULE_2: questions.filter((question) => question.module === 2) },
+      ['--write-report'],
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.issues.map((issue) => issue.code)).toContain('INVALID_PASSAGE');
+    expect(result.reports['reports/content/exam-11-reading-writing.md']).toContain('INVALID_PASSAGE');
+  });
+
   it('enforces section-file ownership when all tagged questions are placed in module 1', async () => {
     const questions = readingWritingQuestions();
     const result = await runReadingWritingAudit(
@@ -271,5 +431,54 @@ describe('content audit CLI result semantics', () => {
     expect(report11).toContain(sharedId);
     expect(report12).toContain('DUPLICATE_QUESTION_ID');
     expect(report12).toContain(sharedId);
+  });
+
+  it('keeps a local invalid-source finding in its owning report when question IDs collide', async () => {
+    const exam11 = validExam(11);
+    const exam12 = validExam(12);
+    const sharedId = exam11.questions[0]!.id;
+    const invalidExam11 = {
+      ...exam11,
+      questions: exam11.questions.map((question, index) => index === 0
+        ? { ...question, source: { kind: 'original', label: '' } }
+        : question),
+    };
+    const collidingExam12 = {
+      ...exam12,
+      questions: exam12.questions.map((question, index) => index === 0
+        ? { ...question, id: sharedId }
+        : question),
+    };
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: [invalidExam11, collidingExam12] }));
+    const report11 = result.reports['reports/content/exam-11.md']!;
+    const report12 = result.reports['reports/content/exam-12.md']!;
+
+    expect(report11.includes('INVALID_SOURCE')).toBe(true);
+    expect(report12.includes('INVALID_SOURCE')).toBe(false);
+  });
+
+  it('includes cross-exam copied-content findings in both reports when IDs differ', async () => {
+    const exam11 = validExam(11);
+    const exam12 = validExam(12);
+    const sourceQuestion = exam11.questions[0]!;
+    const copiedQuestion = {
+      ...sourceQuestion,
+      id: 'sat12-cross-copy-rw-01',
+      examId: 12,
+    } as Question;
+    const copiedExam12 = {
+      ...exam12,
+      questions: exam12.questions.map((question, index) => index === 0 ? copiedQuestion : question),
+    };
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: [exam11, copiedExam12] }));
+    const report11 = result.reports['reports/content/exam-11.md']!;
+    const report12 = result.reports['reports/content/exam-12.md']!;
+    const crossExamCodes = ['DUPLICATE_CONTENT', 'RW_PASSAGE_REUSE', 'SIMILARITY_THRESHOLD'];
+
+    expect(copiedQuestion.id).not.toBe(sourceQuestion.id);
+    for (const code of crossExamCodes) {
+      expect(report11.includes(code)).toBe(true);
+      expect(report12.includes(code)).toBe(true);
+    }
   });
 });

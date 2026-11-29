@@ -113,7 +113,7 @@ function wordCount(value: string): number {
   return value.trim() ? value.trim().split(/\s+/u).length : 0;
 }
 
-function normalizedMathTemplate(stem: unknown): string | undefined {
+export function normalizedMathTemplate(stem: unknown): string | undefined {
   if (typeof stem !== 'string') return undefined;
   let numericLiteralCount = 0;
   const withPlaceholders = stem.replace(MATH_NUMERIC_LITERAL, () => {
