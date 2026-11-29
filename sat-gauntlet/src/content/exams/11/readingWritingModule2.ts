@@ -112,18 +112,18 @@ const MODULE_2_DRAFTS: readonly ItemDraft[] = [
     difficultyEvidence: ['The reader must infer the term from the plan’s review conditions.', 'The final sentence distinguishes revisability from secrecy or final approval.'],
   },
   {
-    domain: 'craft-and-structure', subject: 'science', skill: 'function-of-caveat', difficulty: 'very-hard', key: 'A',
-    passage: 'A fictional lab report says a new paper filter captured more blue dye than the old one in four trials. The author adds that the dye mixture was prepared in one batch and that the result may not hold for mixtures with different grain sizes.',
-    stem: 'What is the function of the final sentence in the text?',
-    answer: 'It limits how broadly readers should generalize the trial result.',
+    domain: 'craft-and-structure', subject: 'science', skill: 'evaluate-claim-scope', difficulty: 'very-hard', key: 'A',
+    passage: 'In a fictional materials lab, a new paper filter retained more blue dye than the old filter in each of four trials. A preparation log shows that all four samples came from aliquots of one batch, whose grains were within a single measured size range. No trial used another batch or a different grain-size range.',
+    stem: 'A report concludes that the new filter will outperform the old one for every blue-dye mixture. Which evaluation is best supported by the result and the preparation log?',
+    answer: 'Across four trials, the new filter retained more dye; one batch leaves other grain sizes untested.',
     wrongOptions: [
-      { text: 'It withdraws the reported comparison between the two filters.', trap: 'treating a caveat as a retraction', explanation: 'the author still reports the four-trial result and only limits its reach.' },
-      { text: 'It explains why the new filter captured more dye.', trap: 'mistaking a limitation for a mechanism', explanation: 'the sentence gives preparation limits, not a cause of the measured difference.' },
-      { text: 'It shows that the old filter was tested with a different mixture.', trap: 'inventing a difference in the setup', explanation: 'the passage says the mixture came from one batch, not that the filters got different mixtures.' },
+      { text: 'The four-trial advantage proves the new design should replace the old filter for every untested mixture.', trap: 'generalizing beyond the tested range', explanation: 'the four trials support a measured difference only within one batch and one grain-size range, not a recommendation for every untested mixture.' },
+      { text: 'The single-batch setup makes the four-trial comparison unusable.', trap: 'discarding an observed comparison', explanation: 'the shared batch limits generalization but does not erase the reported difference within those trials.' },
+      { text: 'The old filter retained more dye in these trials; other grain sizes remain untested.', trap: 'reversing the measured result', explanation: 'the new filter retained more dye in each of the four trials.' },
     ],
-    solution: 'The final sentence notes that the mixture came from one batch and that other grain sizes may behave differently. It qualifies the generality of the result without erasing the observed four-trial comparison.',
-    strategy: 'Ask whether the last sentence changes the observation itself or restricts the conditions where it applies.',
-    difficultyEvidence: ['The reader must distinguish a limitation on generalization from a retraction of the measured result.', 'The batch detail concerns the test conditions, not the filter mechanism.', 'The answer respects the comparison while identifying its boundary.'],
+    solution: 'The records give a clear result within the tested setup: the new filter retained more dye in all four trials. The log shows that those trials used only one batch and one grain-size range, so the report’s universal claim goes beyond the evidence; performance with other grain sizes remains unknown.',
+    strategy: 'Pair the direction and replication of the measured difference with the range of mixtures actually tested, then compare that evidence with the report’s broader claim.',
+    difficultyEvidence: ['The answer must combine a four-trial result with a separate preparation log to evaluate a universal claim.', 'The one-batch and one-range details restrict scope without invalidating the observed comparison.', 'The close alternatives either overgeneralize the result, discard it, or reverse its direction.'],
   },
   {
     domain: 'craft-and-structure', subject: 'humanities', skill: 'text-structure', difficulty: 'hard', key: 'B',
@@ -408,7 +408,7 @@ const MODULE_2_DRAFTS: readonly ItemDraft[] = [
   {
     domain: 'standard-english-conventions', subject: 'literature', skill: 'modifier-placement', difficulty: 'hard', key: 'D',
     passage: 'In a fictional fable, the fox carries a cracked bell through the orchard. At each dip, the bell rings; the household is asleep, and the fox is choosing a route with no dips. The bell cannot be muffled, so any dip would wake the household.',
-    stem: 'Which choice completes the sentence so that it conforms to Standard English and is consistent with the fable? “____, the fox chooses the level path around the sleeping household.”',
+    stem: 'Which choice completes the sentence so that it conforms to Standard English and is consistent with the fable? “____ the fox chooses the level path around the sleeping household.”',
     answer: 'Hoping to avoid waking the household,',
     wrongOptions: [
       { text: 'The sleeping house,', trap: 'dangling opening noun phrase', explanation: 'the following subject is the fox, not the house that might be woken.' },

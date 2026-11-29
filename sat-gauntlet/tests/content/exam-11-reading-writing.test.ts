@@ -57,7 +57,7 @@ describe('Exam 11 Reading and Writing content contract', () => {
     expect(nonConventions).toHaveLength(40);
 
     const wordCount = (text: string) => text.trim().split(/\s+/u).length;
-    const longestKeyCount = nonConventions.filter((question) => {
+    const longestKeyIds = nonConventions.filter((question) => {
       const correctLength = wordCount(question.choices[question.correctAnswer]);
       const longestDistractorLength = Math.max(
         ...Object.entries(question.choices)
@@ -65,8 +65,9 @@ describe('Exam 11 Reading and Writing content contract', () => {
           .map(([, choice]) => wordCount(choice)),
       );
       return correctLength > longestDistractorLength;
-    }).length;
-    expect(longestKeyCount).toBeLessThanOrEqual(20);
+    }).map((question) => question.id);
+    expect(longestKeyIds.length, `Strictly longest correct choices: ${longestKeyIds.join(', ')}`)
+      .toBeLessThanOrEqual(20);
   });
 
   it('does not disclose the M1-24 keyed answer phrase in its passage', () => {
@@ -118,5 +119,44 @@ describe('Exam 11 Reading and Writing content contract', () => {
 
     expect(answer).toMatch(/(?:not|no|cannot|can’t|does not|do not|without|unresolved|unclear|insufficient)/iu);
     expect(answer).toMatch(/(?:caus\w*|attribut\w*|isolat\w*|effect)/iu);
+  });
+
+  it('completes M2-26 with exactly one comma at the blank boundary', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m2-26')!;
+    const sentence = question.stem.match(/[“"]([^”"]*____[^”"]*)[”"]/u)?.[1] ?? '';
+    const answer = question.choices[question.correctAnswer];
+    const suffix = sentence.split('____')[1] ?? '';
+    const boundary = `${answer}${suffix}`;
+
+    expect(sentence).toContain('____');
+    expect(boundary.match(/,/gu) ?? []).toHaveLength(1);
+  });
+
+  it('states that M1-08 stakes shifted after the rain without making rain the cause', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m1-08')!;
+    const answer = question.choices[question.correctAnswer];
+
+    expect(answer).toMatch(
+      /(?:(?:after|following).{0,30}rain.{0,60}(?:two|both).{0,30}(?:lower\s+)?(?:stakes?|markers?).{0,40}(?:shift|move|displace)|(?:two|both).{0,30}(?:lower\s+)?(?:stakes?|markers?).{0,40}(?:shift|move|displace).{0,60}(?:after|following).{0,30}rain)/iu,
+    );
+    expect(answer).not.toMatch(/\brain\s+(?:shift\w*|mov\w*|displac\w*)/iu);
+  });
+
+  it('requires M1-21 to resolve at least two punctuation boundaries', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m1-21')!;
+    const blanks = question.stem.match(/____/gu) ?? [];
+    const answer = question.choices[question.correctAnswer];
+
+    expect(blanks.length).toBeGreaterThanOrEqual(2);
+    expect(answer.match(/[,:;.]/gu) ?? []).toHaveLength(2);
+  });
+
+  it('keys M2-05 to both the measured comparison and its test scope', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m2-05')!;
+    const answer = question.choices[question.correctAnswer];
+
+    expect(answer).toMatch(/new.{0,30}filter.{0,80}more.{0,30}dye/iu);
+    expect(answer).toMatch(/four\s+trials?/iu);
+    expect(answer).toMatch(/(?:one\s+batch|(?:other|different)\s+grain\s+sizes?)/iu);
   });
 });
