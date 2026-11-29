@@ -44,9 +44,38 @@ describe('Exam 11 Reading and Writing content contract', () => {
     });
   });
 
-  it('tags at least 22 questions very-hard and labels the remaining items hard', () => {
-    expect(questions.filter(isVeryHard).length).toBeGreaterThanOrEqual(22);
+  it('keeps at least 22 substantive very-hard items after excluding the flagged weak items', () => {
+    const excluded = new Set(['sat11-rw-m1-24', 'sat11-rw-m2-22']);
+    const substantiveVeryHard = questions.filter((question) => isVeryHard(question) && !excluded.has(question.id));
+    expect(substantiveVeryHard.length).toBeGreaterThanOrEqual(22);
     expect(questions.every((question) => question.difficulty === 'hard' || question.difficulty === 'very-hard'))
       .toBe(true);
+  });
+
+  it('keeps strict longest-choice cues to at most half of the non-conventions items', () => {
+    const nonConventions = questions.filter((question) => question.domain !== 'standard-english-conventions');
+    expect(nonConventions).toHaveLength(40);
+
+    const wordCount = (text: string) => text.trim().split(/\s+/u).length;
+    const longestKeyCount = nonConventions.filter((question) => {
+      const correctLength = wordCount(question.choices[question.correctAnswer]);
+      const longestDistractorLength = Math.max(
+        ...Object.entries(question.choices)
+          .filter(([letter]) => letter !== question.correctAnswer)
+          .map(([, choice]) => wordCount(choice)),
+      );
+      return correctLength > longestDistractorLength;
+    }).length;
+    expect(longestKeyCount).toBeLessThanOrEqual(20);
+  });
+
+  it('does not disclose the M1-24 keyed answer phrase in its passage', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m1-24')!;
+    expect(question.passage).not.toContain('was revised');
+  });
+
+  it('does not disclose the M2-22 keyed answer phrase in its passage', () => {
+    const question = questions.find((item) => item.id === 'sat11-rw-m2-22')!;
+    expect(question.passage).not.toContain(question.choices[question.correctAnswer]);
   });
 });
