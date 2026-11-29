@@ -1,4 +1,7 @@
 import type { Exam } from '../../domain/types';
+import { EXAM_11 } from './11';
 
-/** Exam modules register here as they are authored; an empty bank is not a completed audit. */
-export const EXAMS: readonly Exam[] = Object.freeze([]);
+export { EXAM_11 } from './11';
+
+/** Exam modules register here as they are authored; the repository validates this bank before use. */
+export const EXAMS: readonly Exam[] = Object.freeze([EXAM_11]);

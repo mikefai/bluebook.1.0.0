@@ -1,0 +1,445 @@
+import { buildMcQuestion, buildSprQuestion } from '../../builders';
+import type { ChoiceLetter, MathQuestionBase, ModuleId } from '../../../domain/types';
+
+type CommonDraft = Omit<MathQuestionBase, 'id' | 'examId' | 'section' | 'module' | 'source'>;
+type McDraft = CommonDraft & {
+  readonly options: readonly [string, string, string, string];
+  readonly key: ChoiceLetter;
+  readonly traps: Readonly<Partial<Record<ChoiceLetter, string>>>;
+};
+type SprDraft = CommonDraft & { readonly acceptedAnswers: readonly string[] };
+
+const SOURCE = Object.freeze({
+  kind: 'original' as const,
+  label: 'Original synthetic math item; values and scenario are invented.',
+});
+
+function authorMc(module: ModuleId, index: number, draft: McDraft) {
+  const { options, key, traps, validatorArgs, ...content } = draft;
+  const optionValues = { A: options[0], B: options[1], C: options[2], D: options[3] };
+  return buildMcQuestion({
+    ...content,
+    id: `sat11-math-m${module}-${String(index).padStart(2, '0')}`,
+    examId: 11,
+    section: 'math',
+    module,
+    source: SOURCE,
+    validatorArgs: { ...validatorArgs, optionValues },
+    choices: optionValues,
+    correctAnswer: key,
+    distractorRationales: traps,
+  });
+}
+
+function authorSpr(module: ModuleId, index: number, draft: SprDraft) {
+  return buildSprQuestion({
+    ...draft,
+    id: `sat11-math-m${module}-${String(index).padStart(2, '0')}`,
+    examId: 11,
+    section: 'math',
+    module,
+    source: SOURCE,
+  });
+}
+
+export const EXAM_11_MATH_MODULE_2 = Object.freeze([
+  authorMc(2, 1, {
+    domain: 'algebra', skill: 'parameterized-linear-models', isContextual: true,
+    validatorId: 'exam11.algebra.balance-expressions',
+    validatorArgs: { leftSlope: 4, leftShift: 5, leftConstant: 3, rightSlope: 2, rightShift: 15, rightConstant: 5 },
+    stem: 'A studio compares two equipment-use charges: 4(x + 5) + 3 credits and 2(x + 15) + 5 credits. At what value of x do the charges match?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The two shifted expressions must be distributed and their constants combined.',
+      'The coefficient difference determines the solution only after the intercepts are compared.',
+      'The computed value must make both plan totals equal in the original model.',
+    ],
+    strategy: 'Expand each charge, equate the linear models, and solve for the input where their outputs match.',
+    solution: 'The charges simplify to 4x + 23 and 2x + 35. Setting them equal gives 2x = 12, so x = 6; each charge is 47 credits.',
+    options: ['6', '4', '5', '8'], key: 'A',
+    traps: {
+      B: 'Trap: subtracting 2 from the intercept difference without dividing by the slope difference.',
+      C: 'Trap: treating the smaller shift as the solution and ignoring both outside constants.',
+      D: 'Trap: adding the two slopes rather than subtracting them when comparing plans.',
+    },
+  }),
+  authorMc(2, 2, {
+    domain: 'advanced-math', skill: 'select-a-quadratic-root', isContextual: false,
+    validatorId: 'exam11.advanced-math.quadratic-root',
+    validatorArgs: { a: 3, b: -12, c: 9, selection: 'minimum' },
+    stem: 'The equation 3x² − 12x + 9 = 0 has two real solutions. Which is the smaller solution?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The common factor must be removed without changing either root.',
+      'The remaining quadratic must be factored or solved before its roots are compared.',
+      'The smaller root must be selected rather than the vertex or the sum of roots.',
+    ],
+    strategy: 'Divide by the common factor, factor the quadratic, and compare its two zeros.',
+    solution: 'Dividing by 3 gives x² − 4x + 3 = 0 = (x − 1)(x − 3). The roots are 1 and 3, so the smaller is 1.',
+    options: ['0', '2', '1', '3'], key: 'C',
+    traps: {
+      A: 'Trap: subtracting the two roots rather than reporting one of them.',
+      B: 'Trap: reporting the average of the roots, which is the vertex x-coordinate.',
+      D: 'Trap: selecting the greater root after correctly factoring.',
+    },
+  }),
+  authorMc(2, 3, {
+    domain: 'problem-solving-and-data-analysis', skill: 'weighted-mean-from-frequency-table', isContextual: false,
+    validatorId: 'exam11.problem-solving-and-data-analysis.weighted-mean',
+    validatorArgs: { values: [12, 16, 25], weights: [1, 2, 3] },
+    stem: 'A data set contains values 12, 16, and 25 with frequencies 1, 2, and 3, respectively. What is the exact mean of the data set?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'Each value must be weighted by its frequency before the products are added.',
+      'The weighted sum must be divided by all six observations rather than by three categories.',
+    ],
+    strategy: 'Use the frequency-weighted sum divided by the sum of the frequencies.',
+    solution: 'The weighted sum is 12(1) + 16(2) + 25(3) = 119, and the total frequency is 1 + 2 + 3 = 6. The exact mean is 119/6.',
+    options: ['18', '20', '21', '119/6'], key: 'D',
+    traps: {
+      A: 'Trap: averaging the three category values without using their unequal frequencies.',
+      B: 'Trap: using a rounded decimal after dividing by the number of categories.',
+      C: 'Trap: dividing the weighted sum by the frequency total minus one.',
+    },
+  }),
+  authorMc(2, 4, {
+    domain: 'geometry-and-trigonometry', skill: 'similar-figure-area-scale', isContextual: true,
+    validatorId: 'exam11.geometry-and-trigonometry.similar-area',
+    validatorArgs: { originalArea: 72, scaleNumerator: 5, scaleDenominator: 2 },
+    stem: 'A map panel covers 72 square centimeters. A similar panel is printed at 5/2 times the original linear scale. What area does the larger panel cover?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The scale ratio applies to lengths rather than directly to area.',
+      'The linear ratio must be squared and simplified before scaling the original area.',
+      'The units remain square centimeters after the area transformation.',
+    ],
+    strategy: 'Square the 5/2 scale factor, then multiply by the first panel’s area.',
+    solution: 'The area factor is (5/2)² = 25/4. Thus 72(25/4) = 18(25) = 450 square centimeters.',
+    options: ['450', '360', '432', '480'], key: 'A',
+    traps: {
+      B: 'Trap: multiplying 72 by the length factor 5/2 instead of its square.',
+      C: 'Trap: using a scale factor of 6/2 after confusing the ratio terms.',
+      D: 'Trap: adding the area and scale numerator instead of multiplying by the area factor.',
+    },
+  }),
+  authorMc(2, 5, {
+    domain: 'algebra', skill: 'linear-inequality-boundary', isContextual: false,
+    validatorId: 'exam11.algebra.inequality-boundary',
+    validatorArgs: { coefficient: -5, offset: -2, bound: 35 },
+    stem: 'For the inequality 5(2 − x) ≥ 35, what x-value is the boundary of the solution set?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The expression must be rewritten with a negative x-coefficient before solving.',
+      'Dividing by the negative coefficient reverses the inequality sign.',
+      'The resulting boundary must be separated from the direction of the solution interval.',
+    ],
+    strategy: 'Set 5(2 − x) equal to 35, solve for the boundary, and note the sign reversal when describing the inequality.',
+    solution: 'The boundary equation is 5(2 − x) = 35. Dividing by 5 gives 2 − x = 7, so x = −5. The inequality holds for x ≤ −5.',
+    options: ['-7', '-5', '5', '7'], key: 'B',
+    traps: {
+      A: 'Trap: subtracting the offset 2 after dividing by −5 instead of solving 2 − x = 7.',
+      C: 'Trap: losing the negative sign attached to x when isolating it.',
+      D: 'Trap: reporting 35/5 before solving for x.',
+    },
+  }),
+  authorMc(2, 6, {
+    domain: 'advanced-math', skill: 'quadratic-vertex-value', isContextual: false,
+    validatorId: 'exam11.advanced-math.vertex-coordinate',
+    validatorArgs: { a: 1, b: -6, c: 4, coordinate: 'y' },
+    stem: 'The graph of f(x) = x² − 6x + 4 has a minimum. What is the minimum y-value?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The vertex input must be calculated from the coefficient pair before evaluating f.',
+      'The squared and linear terms must be evaluated at that input and combined with the constant.',
+    ],
+    strategy: 'Find the vertex x-coordinate and substitute it into f(x).',
+    solution: 'The vertex is at x = 6/2 = 3. Then f(3) = 9 − 18 + 4 = −5, which is the minimum because the parabola opens upward.',
+    options: ['4', '-9', '-5', '9'], key: 'C',
+    traps: {
+      A: 'Trap: reporting the y-intercept rather than the vertex value.',
+      B: 'Trap: evaluating only the negative linear term and omitting the square and constant.',
+      D: 'Trap: adding the squared and linear magnitudes instead of preserving the negative term.',
+    },
+  }),
+  authorSpr(2, 7, {
+    domain: 'problem-solving-and-data-analysis', skill: 'compound-percent-change', isContextual: true,
+    validatorId: 'exam11.problem-solving-and-data-analysis.compound-percent-change',
+    validatorArgs: { base: 250, rate: '-1/5', periods: 2 },
+    stem: 'A water sample contains 250 milligrams of a substance. The amount falls by 20% after each treatment cycle. How many milligrams remain after two cycles?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'A 20% decrease must be converted into the remaining multiplier of 0.8.',
+      'The second decrease applies to the first cycle’s remainder, requiring repeated multiplication.',
+      'The final amount must be reported rather than the amount removed.',
+    ],
+    strategy: 'Multiply 250 by the remaining fraction 4/5 once per cycle.',
+    solution: 'Each cycle retains 1 − 0.20 = 0.80 of the amount. After two cycles, 250(0.8)² = 250(0.64) = 160 milligrams remain.',
+    acceptedAnswers: ['160', '160.0'],
+  }),
+  authorMc(2, 8, {
+    domain: 'algebra', skill: 'linear-system-elimination', isContextual: false,
+    validatorId: 'exam11.algebra.system-x',
+    validatorArgs: { a: 3, b: -1, c: 11, d: 2, e: 5, f: 13 },
+    stem: 'For the system 3x − y = 11 and 2x + 5y = 13, what is the value of x?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'One equation must be rearranged or combined with the other to eliminate y.',
+      'The solved value must be checked against both equations rather than just one.',
+    ],
+    strategy: 'Use the first equation to write y in terms of x, substitute into the second, then verify.',
+    solution: 'The first equation gives y = 3x − 11. Substitution into 2x + 5y = 13 gives 2x + 15x − 55 = 13, so x = 4.',
+    options: ['4', '3', '5', '6'], key: 'A',
+    traps: {
+      B: 'Trap: taking the value of y after an incomplete substitution.',
+      C: 'Trap: dividing the equation total by the coefficient of y instead of eliminating y.',
+      D: 'Trap: using the coefficient difference as the solution without accounting for constants.',
+    },
+  }),
+  authorMc(2, 9, {
+    domain: 'advanced-math', skill: 'function-composition-evaluation', isContextual: false,
+    validatorId: 'exam11.advanced-math.polynomial-composition',
+    validatorArgs: { coefficients: [2, 3, -1], innerMultiplier: 3, innerOffset: -2, x: 2 },
+    stem: 'Let p(t) = 2t² + 3t − 1 and q(x) = 3x − 2. What is the value of p(q(2))?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The linear function must be evaluated first to determine the polynomial’s input.',
+      'That input must be squared and multiplied by the leading coefficient.',
+      'The remaining signed terms must be combined to obtain the composition value.',
+    ],
+    strategy: 'Compute q(2), then evaluate p at the resulting value.',
+    solution: 'First q(2) = 6 − 2 = 4. Then p(4) = 2(16) + 3(4) − 1 = 32 + 12 − 1 = 43.',
+    options: ['35', '39', '47', '43'], key: 'D',
+    traps: {
+      A: 'Trap: substituting the original input 2 into p and then altering the result.',
+      B: 'Trap: using 3x as the inner value but omitting the −2 shift.',
+      C: 'Trap: adding rather than subtracting the constant term.',
+    },
+  }),
+  authorSpr(2, 10, {
+    domain: 'geometry-and-trigonometry', skill: 'coordinate-distance', isContextual: true,
+    validatorId: 'exam11.geometry-and-trigonometry.coordinate-distance',
+    validatorArgs: { x1: -2, y1: 4, x2: 7, y2: 16 },
+    stem: 'A grid-based route begins at (−2, 4) and ends at (7, 16). If travel were measured straight between the locations, what distance would the grid show?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The displacement in the x-direction crosses zero and must be computed with signed coordinates.',
+      'The horizontal and vertical displacements must be combined as perpendicular legs before taking a square root.',
+    ],
+    strategy: 'Apply the distance formula to the signed coordinate differences.',
+    solution: 'The displacements are 7 − (−2) = 9 and 16 − 4 = 12. The straight distance is √(9² + 12²) = √225 = 15.',
+    acceptedAnswers: ['15'],
+  }),
+  authorMc(2, 11, {
+    domain: 'algebra', skill: 'parameterized-linear-models', isContextual: false,
+    validatorId: 'exam11.algebra.balance-expressions',
+    validatorArgs: { leftSlope: 3, leftShift: -4, leftConstant: 5, rightSlope: 5, rightShift: -4, rightConstant: 1 },
+    stem: 'For what value of x are 3(x − 4) + 5 and 5(x − 4) + 1 equal?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'Both shifted expressions must be expanded while preserving the negative shift.',
+      'The unequal slopes must be compared after the intercepts are simplified.',
+    ],
+    strategy: 'Expand both sides and solve the resulting one-variable equation.',
+    solution: 'The expressions become 3x − 7 and 5x − 19. Setting them equal gives 12 = 2x, so x = 6.',
+    options: ['4', '6', '8', '9'], key: 'B',
+    traps: {
+      A: 'Trap: using the magnitude of the shared shift as the answer.',
+      C: 'Trap: doubling the solved value after moving the coefficient difference.',
+      D: 'Trap: adding the two negative intercept magnitudes.',
+    },
+  }),
+  authorMc(2, 12, {
+    domain: 'advanced-math', skill: 'select-a-quadratic-root', isContextual: false,
+    validatorId: 'exam11.advanced-math.quadratic-root',
+    validatorArgs: { a: 1, b: 2, c: -8, selection: 'maximum' },
+    stem: 'The roots of x² + 2x − 8 = 0 are real. What is the greater root?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The quadratic must be factored or solved rather than evaluated at a convenient input.',
+      'The negative root must be compared with the positive root to identify the greater one.',
+    ],
+    strategy: 'Factor the trinomial and select the greater of its two zeros.',
+    solution: 'The equation factors as (x + 4)(x − 2) = 0, so the roots are −4 and 2. The greater root is 2.',
+    options: ['-4', '0', '2', '4'], key: 'C',
+    traps: {
+      A: 'Trap: selecting the smaller root because it appears first in the factorization.',
+      B: 'Trap: averaging the two roots to obtain the vertex coordinate.',
+      D: 'Trap: reporting the sum of the absolute root values.',
+    },
+  }),
+  authorSpr(2, 13, {
+    domain: 'problem-solving-and-data-analysis', skill: 'ratio-part-of-a-total', isContextual: false,
+    validatorId: 'exam11.problem-solving-and-data-analysis.ratio-part',
+    validatorArgs: { total: 84, part: 5, parts: 12 },
+    stem: 'A quantity of 84 is divided in the ratio 5:7. What amount corresponds to the part represented by 5?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The requested share must be related to all 12 ratio parts.',
+      'The 5-part fraction must be applied to the total quantity.',
+    ],
+    strategy: 'Divide by the full ratio total and multiply by the requested part count.',
+    solution: 'The full ratio has 5 + 7 = 12 parts. The requested amount is 84(5/12) = 35.',
+    acceptedAnswers: ['35'],
+  }),
+  authorSpr(2, 14, {
+    domain: 'algebra', skill: 'linear-inequality-boundary', isContextual: false,
+    validatorId: 'exam11.algebra.inequality-boundary',
+    validatorArgs: { coefficient: 3, offset: -4, bound: -6 },
+    stem: 'For the inequality 3(x − 4) < −6, what is the exact boundary value of x?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The product must be undone before the internal shift can be removed.',
+      'The strict inequality’s boundary is obtained from equality even though the endpoint is excluded.',
+      'The final value must be distinguished from the interval direction of the solution.',
+    ],
+    strategy: 'Set the two sides equal, divide by 3, and undo the −4 shift.',
+    solution: 'At the boundary, 3(x − 4) = −6. Dividing by 3 gives x − 4 = −2, so x = 2; the strict solution is x < 2.',
+    acceptedAnswers: ['2', '2/1'],
+  }),
+  authorSpr(2, 15, {
+    domain: 'advanced-math', skill: 'quadratic-vertex-value', isContextual: false,
+    validatorId: 'exam11.advanced-math.vertex-coordinate',
+    validatorArgs: { a: 3, b: 12, c: 7, coordinate: 'y' },
+    stem: 'What is the minimum value of h(x) = 3x² + 12x + 7?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The vertex x-coordinate must be found from both leading coefficients.',
+      'The resulting negative input must be substituted into the quadratic.',
+      'The upward opening confirms that the vertex value is a minimum.',
+    ],
+    strategy: 'Compute −b/(2a), evaluate h there, and use a > 0 to identify the minimum.',
+    solution: 'The vertex occurs at x = −12/6 = −2. Then h(−2) = 3(4) + 12(−2) + 7 = 12 − 24 + 7 = −5.',
+    acceptedAnswers: ['-5'],
+  }),
+  authorMc(2, 16, {
+    domain: 'geometry-and-trigonometry', skill: 'similar-figure-area-scale', isContextual: false,
+    validatorId: 'exam11.geometry-and-trigonometry.similar-area',
+    validatorArgs: { originalArea: 64, scaleNumerator: 3, scaleDenominator: 4 },
+    stem: 'A figure is reduced so that each new side is 3/4 of the corresponding original side. If the original area is 64 square units, what is the new area?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'A reduction in linear dimensions must be squared to obtain the area ratio.',
+      'The resulting factor must be multiplied by the original area.',
+    ],
+    strategy: 'Multiply 64 by the square of 3/4.',
+    solution: 'The area factor is (3/4)² = 9/16. Therefore the new area is 64(9/16) = 4(9) = 36 square units.',
+    options: ['16', '32', '48', '36'], key: 'D',
+    traps: {
+      A: 'Trap: applying a quarter-scale area factor instead of the square of 3/4.',
+      B: 'Trap: multiplying the original area by 1/2 after a rough linear reduction.',
+      C: 'Trap: multiplying by 3/4 once rather than squaring the side ratio.',
+    },
+  }),
+  authorMc(2, 17, {
+    domain: 'problem-solving-and-data-analysis', skill: 'weighted-mean-from-frequency-table', isContextual: true,
+    validatorId: 'exam11.problem-solving-and-data-analysis.weighted-mean',
+    validatorArgs: { values: [4, 10, 16], weights: [3, 2, 1] },
+    stem: 'A sensor recorded values 4, 10, and 16 on 3, 2, and 1 separate readings. What is the mean across all six readings?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'Repeated readings must be represented by their frequencies rather than treated as three equally weighted values.',
+      'The weighted sum and the total reading count must both be computed.',
+    ],
+    strategy: 'Multiply each recorded value by its count, sum those products, then divide by six.',
+    solution: 'The total is 4(3) + 10(2) + 16(1) = 48. Dividing by 3 + 2 + 1 = 6 readings gives a mean of 8.',
+    options: ['8', '7', '9', '10'], key: 'A',
+    traps: {
+      B: 'Trap: rounding down after incorrectly dividing the total by seven.',
+      C: 'Trap: averaging the three distinct values without using the reading counts.',
+      D: 'Trap: dividing the weighted total by the number of categories rather than readings.',
+    },
+  }),
+  authorMc(2, 18, {
+    domain: 'advanced-math', skill: 'function-composition-evaluation', isContextual: false,
+    validatorId: 'exam11.advanced-math.polynomial-composition',
+    validatorArgs: { coefficients: [1, -5, 7], innerMultiplier: 2, innerOffset: 3, x: 1 },
+    stem: 'Let r(t) = t² − 5t + 7 and s(x) = 2x + 3. What is r(s(1))?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The linear rule must be composed with the quadratic rather than evaluated independently.',
+      'The resulting input must be used in both the squared and linear terms.',
+      'The negative middle term and positive constant must be combined without a sign change.',
+    ],
+    strategy: 'Evaluate s(1) first, then substitute that value into r.',
+    solution: 'The inner value is s(1) = 5. Thus r(5) = 25 − 25 + 7 = 7.',
+    options: ['1', '7', '5', '9'], key: 'B',
+    traps: {
+      A: 'Trap: subtracting 5 from the transformed input rather than evaluating the full polynomial.',
+      C: 'Trap: reporting the inner function value instead of the composition.',
+      D: 'Trap: adding 2 to the transformed result after the terms cancel.',
+    },
+  }),
+  authorMc(2, 19, {
+    domain: 'advanced-math', skill: 'select-a-quadratic-root', isContextual: false,
+    validatorId: 'exam11.advanced-math.quadratic-root',
+    validatorArgs: { a: 2, b: -10, c: 8, selection: 'minimum' },
+    stem: 'Which is the smaller real root of 2x² − 10x + 8 = 0?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'A common factor can be removed, but both roots must still be solved from the remaining quadratic.',
+      'The non-unit original coefficient must not be mistaken for a root.',
+      'The two solutions must be compared to select the smaller one.',
+    ],
+    strategy: 'Factor out 2, solve the remaining quadratic, and compare its roots.',
+    solution: 'Divide by 2 to get x² − 5x + 4 = 0 = (x − 1)(x − 4). The roots are 1 and 4, so the smaller is 1.',
+    options: ['0', '2', '4', '1'], key: 'D',
+    traps: {
+      A: 'Trap: subtracting the roots rather than giving the smaller root.',
+      B: 'Trap: using the vertex x-coordinate, the average of the two roots.',
+      C: 'Trap: selecting the larger root.',
+    },
+  }),
+  authorMc(2, 20, {
+    domain: 'algebra', skill: 'linear-inequality-boundary', isContextual: true,
+    validatorId: 'exam11.algebra.inequality-boundary',
+    validatorArgs: { coefficient: 7, offset: -1, bound: 42 },
+    stem: 'A storage rule is 7(x − 1) ≤ 42. At what value of x is the boundary of the permitted range?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The grouped term must be isolated by dividing the bound by the coefficient.',
+      'The subtraction inside the parentheses must be undone to find x.',
+    ],
+    strategy: 'Set the expression equal to 42, divide by 7, then add 1.',
+    solution: 'The boundary equation is 7(x − 1) = 42. Dividing gives x − 1 = 6, so x = 7.',
+    options: ['4', '6', '7', '8'], key: 'C',
+    traps: {
+      A: 'Trap: subtracting 3 after dividing instead of undoing the stated −1 shift.',
+      B: 'Trap: stopping at x − 1 = 6 without isolating x.',
+      D: 'Trap: adding 2 rather than adding the single unit removed in the expression.',
+    },
+  }),
+  authorSpr(2, 21, {
+    domain: 'advanced-math', skill: 'function-composition-evaluation', isContextual: false,
+    validatorId: 'exam11.advanced-math.polynomial-composition',
+    validatorArgs: { coefficients: [2, -1, -3], innerMultiplier: 1, innerOffset: 2, x: 1 },
+    stem: 'A function first maps x to x + 2 and then evaluates p(t) = 2t² − t − 3. What value results from applying both rules to x = 1?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The input must first be shifted before the polynomial is evaluated.',
+      'The shifted value must be squared and multiplied by 2.',
+      'The linear and constant terms must then be combined with that result using their signs.',
+    ],
+    strategy: 'Compute the transformed input and substitute it into each term of p.',
+    solution: 'The first rule sends 1 to 3. Then p(3) = 2(9) − 3 − 3 = 12.',
+    acceptedAnswers: ['12'],
+  }),
+  authorMc(2, 22, {
+    domain: 'algebra', skill: 'linear-system-elimination', isContextual: true,
+    validatorId: 'exam11.algebra.system-x',
+    validatorArgs: { a: 4, b: 3, c: 35, d: 2, e: -1, f: 5 },
+    stem: 'A museum packs two kinds of objects, X and Y. Four X objects and three Y objects fill 35 storage units; two X objects exceed one Y object by 5 units. How many units does one X object occupy?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The total-capacity and difference statements must be translated into simultaneous equations.',
+      'The second relationship must be substituted into the first to isolate the requested X quantity.',
+    ],
+    strategy: 'Let x and y be the storage units per object, substitute y = 2x − 5 into the total equation, and solve.',
+    solution: 'The statements give 4x + 3y = 35 and 2x − y = 5. Thus y = 2x − 5, so 4x + 3(2x − 5) = 35; 10x = 50 and x = 5 units.',
+    options: ['3', '4', '5', '7'], key: 'C',
+    traps: {
+      A: 'Trap: reporting the difference between the object types instead of the X amount.',
+      B: 'Trap: dividing the total storage units by the number of X objects only.',
+      D: 'Trap: solving the total equation while omitting the stated difference relation.',
+    },
+  }),
+]);

@@ -4,6 +4,7 @@ import { canonicalRational } from './rational';
 import { ADVANCED_MATH_VALIDATORS } from './validators/advancedMath';
 import { ALGEBRA_VALIDATORS } from './validators/algebra';
 import { DATA_ANALYSIS_VALIDATORS } from './validators/dataAnalysis';
+import { EXAM_11_MATH_VALIDATORS } from './validators/exam11';
 import { GEOMETRY_VALIDATORS } from './validators/geometry';
 import type { ValidationIssue } from '../../domain/validation';
 
@@ -41,6 +42,7 @@ export const MATH_VALIDATORS: ValidatorRegistry = registerMathValidators([
   ...Object.entries(ADVANCED_MATH_VALIDATORS),
   ...Object.entries(DATA_ANALYSIS_VALIDATORS),
   ...Object.entries(GEOMETRY_VALIDATORS),
+  ...Object.entries(EXAM_11_MATH_VALIDATORS),
 ]);
 
 function blockingIssue(code: string, message: string, questionId?: string): ValidationIssue {

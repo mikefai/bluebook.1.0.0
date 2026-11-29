@@ -1,0 +1,450 @@
+import { buildMcQuestion, buildSprQuestion } from '../../builders';
+import type { ChoiceLetter, MathQuestionBase, ModuleId } from '../../../domain/types';
+
+type CommonDraft = Omit<MathQuestionBase, 'id' | 'examId' | 'section' | 'module' | 'source'>;
+type McDraft = CommonDraft & {
+  readonly options: readonly [string, string, string, string];
+  readonly key: ChoiceLetter;
+  readonly traps: Readonly<Partial<Record<ChoiceLetter, string>>>;
+};
+type SprDraft = CommonDraft & { readonly acceptedAnswers: readonly string[] };
+
+const SOURCE = Object.freeze({
+  kind: 'original' as const,
+  label: 'Original synthetic math item; values and scenario are invented.',
+});
+
+function authorMc(module: ModuleId, index: number, draft: McDraft) {
+  const { options, key, traps, validatorArgs, ...content } = draft;
+  const optionValues = { A: options[0], B: options[1], C: options[2], D: options[3] };
+  return buildMcQuestion({
+    ...content,
+    id: `sat11-math-m${module}-${String(index).padStart(2, '0')}`,
+    examId: 11,
+    section: 'math',
+    module,
+    source: SOURCE,
+    validatorArgs: { ...validatorArgs, optionValues },
+    choices: optionValues,
+    correctAnswer: key,
+    distractorRationales: traps,
+  });
+}
+
+function authorSpr(module: ModuleId, index: number, draft: SprDraft) {
+  return buildSprQuestion({
+    ...draft,
+    id: `sat11-math-m${module}-${String(index).padStart(2, '0')}`,
+    examId: 11,
+    section: 'math',
+    module,
+    source: SOURCE,
+  });
+}
+
+export const EXAM_11_MATH_MODULE_1 = Object.freeze([
+  authorMc(1, 1, {
+    domain: 'algebra', skill: 'linear-system-elimination', isContextual: true,
+    validatorId: 'exam11.algebra.system-x',
+    validatorArgs: { a: 2, b: 3, c: 19, d: 1, e: -1, f: 2 },
+    stem: 'An exhibit kit uses panels X and Y. Two X panels and three Y panels weigh 19 kilograms, while one X panel weighs 2 kilograms more than one Y panel. What is the weight, in kilograms, of one X panel?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The two verbal relationships must first be translated into a system with different coefficients.',
+      'Elimination or substitution is needed before the requested panel weight can be isolated.',
+      'The answer must distinguish the requested X quantity from the related Y quantity.',
+    ],
+    strategy: 'Represent the total and difference as two equations, eliminate one panel weight, then substitute to check the requested one.',
+    solution: 'Let x and y be the weights of panels X and Y. The conditions give 2x + 3y = 19 and x - y = 2. Substituting y = x - 2 gives 2x + 3(x - 2) = 19, so 5x = 25 and x = 5 kilograms.',
+    options: ['4', '5', '6', '9'], key: 'B',
+    traps: {
+      A: 'Trap: using the difference as the X weight; 4 does not satisfy both relationships.',
+      C: 'Trap: adding the 2-kilogram difference to the solved Y weight twice.',
+      D: 'Trap: treating all 19 kilograms as X-panel weight and ignoring the Y panels.',
+    },
+  }),
+  authorMc(1, 2, {
+    domain: 'advanced-math', skill: 'select-a-quadratic-root', isContextual: false,
+    validatorId: 'exam11.advanced-math.quadratic-root',
+    validatorArgs: { a: 1, b: -5, c: 6, selection: 'maximum' },
+    stem: 'The equation x² − 5x + 6 = 0 has two real solutions. What is the greater solution?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The trinomial must be factored or resolved with the quadratic formula.',
+      'Both roots must be identified before the requested greater root is selected.',
+      'The sign of each root must be retained when comparing the solutions.',
+    ],
+    strategy: 'Factor the quadratic, list both zeros, and select the larger value.',
+    solution: 'The quadratic factors as (x − 2)(x − 3) = 0, so its roots are 2 and 3. The greater solution is 3.',
+    options: ['1', '2', '3', '4'], key: 'C',
+    traps: {
+      A: 'Trap: subtracting the roots instead of reporting either solution.',
+      B: 'Trap: choosing the smaller root after correctly factoring the equation.',
+      D: 'Trap: adding the two roots rather than selecting the greater one.',
+    },
+  }),
+  authorSpr(1, 3, {
+    domain: 'problem-solving-and-data-analysis', skill: 'weighted-mean-from-frequency-table', isContextual: true,
+    validatorId: 'exam11.problem-solving-and-data-analysis.weighted-mean',
+    validatorArgs: { values: [68, 82], weights: [2, 3] },
+    stem: 'A workshop combines two scored practice sets. The first score is 68 on 2 equally weighted tasks, and the second is 82 on 3 equally weighted tasks. What is the combined mean score?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The two set scores must be multiplied by their different task counts before they are combined.',
+      'The weighted total must be divided by the total number of tasks rather than by two sets.',
+    ],
+    strategy: 'Multiply each score by its task count, add those products, and divide by the combined count.',
+    solution: 'The weighted total is 68(2) + 82(3) = 136 + 246 = 382, and there are 2 + 3 = 5 tasks. The mean is 382/5 = 76.4.',
+    acceptedAnswers: ['382/5', '76.4'],
+  }),
+  authorMc(1, 4, {
+    domain: 'geometry-and-trigonometry', skill: 'similar-figure-area-scale', isContextual: true,
+    validatorId: 'exam11.geometry-and-trigonometry.similar-area',
+    validatorArgs: { originalArea: 54, scaleNumerator: 5, scaleDenominator: 3 },
+    stem: 'A printed site plan has an enclosed region of 54 square centimeters. A proportional enlargement multiplies every length by 5/3. What is the region’s area on the enlarged plan, in square centimeters?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The stated ratio applies to lengths, so its square must be used for area.',
+      'The scale fraction must be squared before it is multiplied by the original area.',
+      'The resulting fraction must be simplified to an exact area.',
+    ],
+    strategy: 'Square the linear scale factor, then multiply that area factor by 54.',
+    solution: 'The area factor is (5/3)² = 25/9. Multiplying gives 54(25/9) = 6(25) = 150 square centimeters.',
+    options: ['150', '135', '162', '120'], key: 'A',
+    traps: {
+      B: 'Trap: multiplying the original area by the linear factor 5/3 only.',
+      C: 'Trap: using the reciprocal area factor 9/25 and then rounding.',
+      D: 'Trap: multiplying 54 by 25/9 but dividing by 10 instead of 9.',
+    },
+  }),
+  authorMc(1, 5, {
+    domain: 'algebra', skill: 'parameterized-linear-models', isContextual: true,
+    validatorId: 'exam11.algebra.balance-expressions',
+    validatorArgs: { leftSlope: 3, leftShift: 2, leftConstant: 4, rightSlope: 2, rightShift: 7, rightConstant: 1 },
+    stem: 'Two equipment plans have costs 3(x + 2) + 4 and 2(x + 7) + 1 credits. For what value of x do the plans have equal cost?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'Both parenthesized expressions must be distributed before their costs can be compared.',
+      'The x-terms and constant terms must be collected on opposite sides.',
+      'The value must be checked in both original plan expressions.',
+    ],
+    strategy: 'Expand each plan, equate the resulting linear expressions, and solve the difference equation.',
+    solution: 'The first cost is 3x + 10, and the second is 2x + 15. Equality gives 3x + 10 = 2x + 15, so x = 5. Substitution makes both costs 25 credits.',
+    options: ['2', '4', '8', '5'], key: 'D',
+    traps: {
+      A: 'Trap: subtracting the shifts 7 − 2 but ignoring the multipliers and constants.',
+      B: 'Trap: equating the parenthetical quantities before accounting for the added constants.',
+      C: 'Trap: using 3 + 2 as the coefficient difference instead of 3 − 2.',
+    },
+  }),
+  authorMc(1, 6, {
+    domain: 'advanced-math', skill: 'quadratic-vertex-value', isContextual: false,
+    validatorId: 'exam11.advanced-math.vertex-coordinate',
+    validatorArgs: { a: 2, b: -8, c: 5, coordinate: 'y' },
+    stem: 'The function f(x) = 2x² − 8x + 5 has a minimum. What is the minimum value of f?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The vertex’s x-coordinate must be found from the quadratic coefficients.',
+      'That coordinate must then be substituted into the full function.',
+      'The positive leading coefficient identifies the vertex value as a minimum.',
+    ],
+    strategy: 'Find x = −b/(2a), evaluate f at that x, and use a > 0 to identify the minimum.',
+    solution: 'The vertex occurs at x = 8/4 = 2. Then f(2) = 2(4) − 8(2) + 5 = 8 − 16 + 5 = −3, the minimum value.',
+    options: ['-5', '-3', '3', '4'], key: 'B',
+    traps: {
+      A: 'Trap: using the vertex x-coordinate as the y-value and then subtracting the constant.',
+      C: 'Trap: dropping the negative contribution from −8(2).',
+      D: 'Trap: reporting the x-coordinate-derived product 2a rather than f(2).',
+    },
+  }),
+  authorMc(1, 7, {
+    domain: 'geometry-and-trigonometry', skill: 'coordinate-distance', isContextual: false,
+    validatorId: 'exam11.geometry-and-trigonometry.coordinate-distance',
+    validatorArgs: { x1: 1, y1: 2, x2: 7, y2: 10 },
+    stem: 'What is the distance between the points (1, 2) and (7, 10) in the coordinate plane?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The horizontal and vertical changes must be found separately from the coordinates.',
+      'The two changes must be combined with the Pythagorean theorem and the radical simplified.',
+    ],
+    strategy: 'Subtract coordinates to get the leg lengths, then take the square root of their squared sum.',
+    solution: 'The horizontal change is 7 − 1 = 6 and the vertical change is 10 − 2 = 8. The distance is √(6² + 8²) = √100 = 10.',
+    options: ['10', '8', '9', '12'], key: 'A',
+    traps: {
+      B: 'Trap: reporting the vertical change instead of the diagonal distance.',
+      C: 'Trap: adding the coordinate changes and subtracting one unit.',
+      D: 'Trap: adding the two leg lengths rather than using their squared sum.',
+    },
+  }),
+  authorMc(1, 8, {
+    domain: 'algebra', skill: 'linear-inequality-boundary', isContextual: true,
+    validatorId: 'exam11.algebra.inequality-boundary',
+    validatorArgs: { coefficient: 4, offset: 3, bound: 28 },
+    stem: 'A seating rule is written 4(x + 3) ≤ 28. At what value of x does the inequality change from true to false?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The boundary is found by replacing the inequality sign with equality.',
+      'The grouped quantity must be isolated before the offset is removed.',
+      'The equality boundary must be interpreted as the point where the truth set changes.',
+    ],
+    strategy: 'Set the two sides equal, divide by the positive coefficient, and subtract the offset.',
+    solution: 'At the boundary, 4(x + 3) = 28. Dividing by 4 gives x + 3 = 7, so x = 4. Values at or below 4 satisfy the original inequality.',
+    options: ['1', '3', '4', '7'], key: 'C',
+    traps: {
+      A: 'Trap: dividing 28 by 4 and then subtracting 6 instead of the stated offset 3.',
+      B: 'Trap: treating the offset 3 itself as the boundary.',
+      D: 'Trap: stopping at x + 3 = 7 without isolating x.',
+    },
+  }),
+  authorMc(1, 9, {
+    domain: 'advanced-math', skill: 'function-composition-evaluation', isContextual: false,
+    validatorId: 'exam11.advanced-math.polynomial-composition',
+    validatorArgs: { coefficients: [1, -4, 1], innerMultiplier: 2, innerOffset: 1, x: 2 },
+    stem: 'Let p(t) = t² − 4t + 1 and u(x) = 2x + 1. What is p(u(2))?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The inner function must be evaluated at x = 2 before the outer polynomial is used.',
+      'The resulting input must be substituted into all three terms of p.',
+      'The squared term and negative linear term must be combined with the constant using signs correctly.',
+    ],
+    strategy: 'Evaluate u(2) first, then substitute that result for t in p(t).',
+    solution: 'First u(2) = 2(2) + 1 = 5. Then p(5) = 5² − 4(5) + 1 = 25 − 20 + 1 = 6.',
+    options: ['3', '5', '8', '6'], key: 'D',
+    traps: {
+      A: 'Trap: evaluating p at x = 2 directly and overlooking the inner function.',
+      B: 'Trap: using u(2) = 5 as the answer without evaluating p.',
+      C: 'Trap: adding 4(5) instead of subtracting the linear term.',
+    },
+  }),
+  authorSpr(1, 10, {
+    domain: 'geometry-and-trigonometry', skill: 'similar-figure-area-scale', isContextual: false,
+    validatorId: 'exam11.geometry-and-trigonometry.similar-area',
+    validatorArgs: { originalArea: 80, scaleNumerator: 3, scaleDenominator: 2 },
+    stem: 'Two similar figures have a linear scale factor of 3/2 from the smaller figure to the larger one. If the smaller area is 80 square units, what is the larger area?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'A linear scale factor must be converted to an area factor by squaring it.',
+      'The area factor must be applied to the original area rather than to a side length.',
+    ],
+    strategy: 'Square 3/2 and multiply the result by 80.',
+    solution: 'The area factor is (3/2)² = 9/4. Thus the larger area is 80(9/4) = 20(9) = 180 square units.',
+    acceptedAnswers: ['180'],
+  }),
+  authorMc(1, 11, {
+    domain: 'problem-solving-and-data-analysis', skill: 'compound-percent-change', isContextual: true,
+    validatorId: 'exam11.problem-solving-and-data-analysis.compound-percent-change',
+    validatorArgs: { base: 120, rate: '1/10', periods: 2 },
+    stem: 'A venue’s annual membership price is $120 and rises by 10% at the end of each year. What is the price, in dollars, after two increases?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'Each increase applies to the updated price, so the multiplier is used twice.',
+      'The two-year factor must be applied to the original amount rather than adding 20% of the original by assumption.',
+    ],
+    strategy: 'Multiply the starting price by 1.10 for each of the two annual increases.',
+    solution: 'After two increases the price is 120(1.10)² = 120(1.21) = $145.20.',
+    options: ['132', '145.2', '144', '156'], key: 'B',
+    traps: {
+      A: 'Trap: applying a single 10% increase and stopping after one year.',
+      C: 'Trap: adding 20% of $120 without compounding the second increase on the new price.',
+      D: 'Trap: applying a 30% increase instead of two 10% increases.',
+    },
+  }),
+  authorMc(1, 12, {
+    domain: 'algebra', skill: 'linear-system-substitution', isContextual: false,
+    validatorId: 'exam11.algebra.system-x',
+    validatorArgs: { a: 3, b: 2, c: 16, d: 1, e: 4, f: 12 },
+    stem: 'For the system 3x + 2y = 16 and x + 4y = 12, what is the value of x?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'One variable must be eliminated or isolated from one equation before the other equation can be used.',
+      'The solved pair must be distinguished from the requested x-coordinate.',
+    ],
+    strategy: 'Solve the second equation for x, substitute into the first, and back-substitute.',
+    solution: 'From x + 4y = 12, x = 12 − 4y. Substitution gives 3(12 − 4y) + 2y = 16, so y = 2 and x = 4.',
+    options: ['4', '3', '5', '8'], key: 'A',
+    traps: {
+      B: 'Trap: reporting y after an incorrect elimination step.',
+      C: 'Trap: subtracting the equation constants but not matching the coefficients.',
+      D: 'Trap: using the determinant as the solution value.',
+    },
+  }),
+  authorSpr(1, 13, {
+    domain: 'advanced-math', skill: 'select-a-quadratic-root', isContextual: false,
+    validatorId: 'exam11.advanced-math.quadratic-root',
+    validatorArgs: { a: 2, b: -7, c: 3, selection: 'minimum' },
+    stem: 'The equation 2x² − 7x + 3 = 0 has two real roots. What is the smaller root?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The non-unit leading coefficient must be retained in the quadratic formula or factorization.',
+      'Both exact roots must be obtained before the smaller one can be chosen.',
+      'The selected value must be simplified to an accepted exact fraction.',
+    ],
+    strategy: 'Factor or use the quadratic formula, then compare the two roots.',
+    solution: 'The equation factors as (2x − 1)(x − 3) = 0, giving roots 1/2 and 3. The smaller root is 1/2.',
+    acceptedAnswers: ['1/2', '0.5'],
+  }),
+  authorMc(1, 14, {
+    domain: 'geometry-and-trigonometry', skill: 'coordinate-distance', isContextual: true,
+    validatorId: 'exam11.geometry-and-trigonometry.coordinate-distance',
+    validatorArgs: { x1: -1, y1: 3, x2: 5, y2: 11 },
+    stem: 'On a route map, two checkpoints are located at (−1, 3) and (5, 11). If map units use the same scale in both directions, how many map units apart are the checkpoints?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The negative starting x-coordinate must be handled when finding the horizontal change.',
+      'The horizontal and vertical changes must be combined as perpendicular legs, not added as a route length.',
+    ],
+    strategy: 'Find the coordinate differences and apply the distance formula.',
+    solution: 'The coordinate changes are 5 − (−1) = 6 and 11 − 3 = 8. The distance is √(6² + 8²) = √100 = 10 map units.',
+    options: ['8', '12', '14', '10'], key: 'D',
+    traps: {
+      A: 'Trap: using only the vertical change between the checkpoints.',
+      B: 'Trap: adding the horizontal and vertical changes to estimate a diagonal.',
+      C: 'Trap: subtracting the absolute changes instead of combining their squares.',
+    },
+  }),
+  authorSpr(1, 15, {
+    domain: 'algebra', skill: 'parameterized-linear-models', isContextual: false,
+    validatorId: 'exam11.algebra.balance-expressions',
+    validatorArgs: { leftSlope: 4, leftShift: 3, leftConstant: 2, rightSlope: 3, rightShift: 8, rightConstant: -2 },
+    stem: 'For what value of x are 4(x + 3) + 2 and 3(x + 8) − 2 equal?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'Both expressions require distribution, including the negative constant in the second expression.',
+      'The variable terms must be compared after combining each expression’s constants.',
+      'The result must be checked in the two original, differently structured expressions.',
+    ],
+    strategy: 'Expand both sides, collect constants, and isolate x from the resulting linear equation.',
+    solution: 'The first expression is 4x + 14, and the second is 3x + 22. Equating them gives x = 8; each expression then equals 46.',
+    acceptedAnswers: ['8'],
+  }),
+  authorMc(1, 16, {
+    domain: 'problem-solving-and-data-analysis', skill: 'ratio-part-of-a-total', isContextual: false,
+    validatorId: 'exam11.problem-solving-and-data-analysis.ratio-part',
+    validatorArgs: { total: 90, part: 2, parts: 9 },
+    stem: 'A mixture has a solute-to-solvent ratio of 2:7 and a total volume of 90 milliliters. How many milliliters are solute?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The requested ratio part must be compared with all nine parts, not only the seven solvent parts.',
+      'The fraction of the total must then be applied to the 90-milliliter mixture.',
+    ],
+    strategy: 'Add the ratio parts, then multiply the total volume by the solute share.',
+    solution: 'There are 2 + 7 = 9 total ratio parts. The solute volume is 90(2/9) = 20 milliliters.',
+    options: ['18', '24', '20', '70'], key: 'C',
+    traps: {
+      A: 'Trap: using the solvent share 7/9 and then reversing the intended part.',
+      B: 'Trap: treating the ratio as 2:5 by subtracting instead of adding the parts.',
+      D: 'Trap: multiplying the total by the solvent-to-solute difference 7 − 2.',
+    },
+  }),
+  authorMc(1, 17, {
+    domain: 'advanced-math', skill: 'quadratic-vertex-coordinate', isContextual: false,
+    validatorId: 'exam11.advanced-math.vertex-coordinate',
+    validatorArgs: { a: -3, b: 12, c: -7, coordinate: 'x' },
+    stem: 'At what x-coordinate does the graph of g(x) = −3x² + 12x − 7 reach its maximum?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The x-coordinate of the vertex must be calculated from the linear and quadratic coefficients.',
+      'The sign of the leading coefficient must be used to confirm the vertex is a maximum.',
+    ],
+    strategy: 'Use the vertex formula −b/(2a) and verify that a is negative.',
+    solution: 'The vertex x-coordinate is −12/(2·−3) = 2. Since the leading coefficient is negative, this vertex is the maximum.',
+    options: ['2', '0', '4', '7'], key: 'A',
+    traps: {
+      B: 'Trap: dividing the linear coefficient by the leading coefficient without the factor of two.',
+      C: 'Trap: reporting the denominator 2a with its sign removed.',
+      D: 'Trap: confusing the constant term with the vertex coordinate.',
+    },
+  }),
+  authorMc(1, 18, {
+    domain: 'algebra', skill: 'linear-inequality-boundary', isContextual: false,
+    validatorId: 'exam11.algebra.inequality-boundary',
+    validatorArgs: { coefficient: -3, offset: -2, bound: 15 },
+    stem: 'What is the boundary value of x for the inequality −3(x − 2) > 15?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The boundary must be found from the corresponding equality before solving the inequality.',
+      'Division by a negative coefficient reverses the inequality direction.',
+      'The offset inside the parentheses must be removed with its original sign.',
+    ],
+    strategy: 'Solve −3(x − 2) = 15, keeping track of the sign reversal that applies to the inequality.',
+    solution: 'At the boundary, −3(x − 2) = 15. Dividing by −3 gives x − 2 = −5, so x = −3. The strict inequality holds for x < −3.',
+    options: ['-5', '-3', '3', '7'], key: 'B',
+    traps: {
+      A: 'Trap: dividing by −3 but forgetting to add 2 to isolate x.',
+      C: 'Trap: losing the negative sign when dividing the right side by −3.',
+      D: 'Trap: reversing the inequality but adding the offset instead of subtracting it.',
+    },
+  }),
+  authorSpr(1, 19, {
+    domain: 'algebra', skill: 'linear-system-determinants', isContextual: false,
+    validatorId: 'exam11.algebra.system-x',
+    validatorArgs: { a: 3, b: 2, c: 17, d: 1, e: -1, f: 1 },
+    stem: 'A linear system is 3x + 2y = 17 and x − y = 1. What exact value of x satisfies both equations?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The second equation must be used to express one variable in terms of the other.',
+      'The substitution produces a non-integer solution that must be kept exact.',
+    ],
+    strategy: 'Use x − y = 1 to substitute y = x − 1 into the first equation.',
+    solution: 'Substituting y = x − 1 gives 3x + 2(x − 1) = 17, so 5x = 19 and x = 19/5.',
+    acceptedAnswers: ['19/5', '3.8'],
+  }),
+  authorMc(1, 20, {
+    domain: 'advanced-math', skill: 'function-composition-evaluation', isContextual: false,
+    validatorId: 'exam11.advanced-math.polynomial-composition',
+    validatorArgs: { coefficients: [1, 0, -2, 4], innerMultiplier: 1, innerOffset: -1, x: 3 },
+    stem: 'For p(t) = t³ − 2t + 4, a second rule sends x to x − 1. What value results when the two rules are applied in that order to x = 3?',
+    difficulty: 'very-hard',
+    difficultyEvidence: [
+      'The inner rule must be applied first to obtain the input for the cubic.',
+      'The cubic term, linear term, and constant must all be evaluated at the transformed input.',
+      'The signed terms must be combined only after their separate powers and products are evaluated.',
+    ],
+    strategy: 'Transform 3 to 2, then evaluate the full polynomial at 2.',
+    solution: 'The first rule gives 3 − 1 = 2. Evaluating p(2) gives 2³ − 2(2) + 4 = 8 − 4 + 4 = 8.',
+    options: ['2', '6', '10', '8'], key: 'D',
+    traps: {
+      A: 'Trap: reporting the transformed input instead of evaluating the polynomial.',
+      B: 'Trap: evaluating the quadratic-like terms but omitting the cubic contribution.',
+      C: 'Trap: adding rather than subtracting the linear term.',
+    },
+  }),
+  authorMc(1, 21, {
+    domain: 'algebra', skill: 'parameterized-linear-models', isContextual: false,
+    validatorId: 'exam11.algebra.balance-expressions',
+    validatorArgs: { leftSlope: 5, leftShift: -2, leftConstant: 7, rightSlope: 3, rightShift: 4, rightConstant: -1 },
+    stem: 'For what value of x are 5(x − 2) + 7 and 3(x + 4) − 1 equal?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'Each expression must be distributed and simplified before their coefficients can be compared.',
+      'The variable coefficient difference and constant difference must be used in the same equation.',
+    ],
+    strategy: 'Expand both sides and isolate x by subtracting one simplified expression from the other.',
+    solution: 'The expressions simplify to 5x − 3 and 3x + 11. Then 2x = 14, so x = 7.',
+    options: ['4', '6', '7', '9'], key: 'C',
+    traps: {
+      A: 'Trap: combining the two shifts while ignoring the outside constants.',
+      B: 'Trap: using the constant difference alone as the value of x.',
+      D: 'Trap: adding the two slopes instead of subtracting them.',
+    },
+  }),
+  authorMc(1, 22, {
+    domain: 'advanced-math', skill: 'quadratic-vertex-value', isContextual: false,
+    validatorId: 'exam11.advanced-math.vertex-coordinate',
+    validatorArgs: { a: 2, b: 12, c: 3, coordinate: 'y' },
+    stem: 'The parabola y = 2x² + 12x + 3 opens upward. What is the y-coordinate of its vertex?',
+    difficulty: 'hard',
+    difficultyEvidence: [
+      'The vertex x-coordinate must be found before the function value can be calculated.',
+      'The completed-square or substitution calculation must retain the positive constant and negative vertex input.',
+    ],
+    strategy: 'Find the vertex x-coordinate, then substitute it into the quadratic to obtain the y-coordinate.',
+    solution: 'The vertex x-coordinate is −12/(2·2) = −3. Substitution gives 2(9) + 12(−3) + 3 = 18 − 36 + 3 = −15.',
+    options: ['-21', '-15', '-12', '3'], key: 'B',
+    traps: {
+      A: 'Trap: using −4 instead of −3 for the vertex input before evaluating.',
+      C: 'Trap: keeping only the linear term’s product and omitting the squared and constant terms.',
+      D: 'Trap: reporting the original y-intercept rather than the vertex coordinate.',
+    },
+  }),
+]);
