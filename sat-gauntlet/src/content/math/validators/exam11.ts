@@ -250,7 +250,12 @@ const ratioPart: MathValidator = (input) => {
 
 const similarFigureArea: MathValidator = (input) => {
   const args = record(input);
-  const originalArea = rationalArg(args, 'originalArea');
+  const hasWidth = Object.prototype.hasOwnProperty.call(args, 'width');
+  const hasHeight = Object.prototype.hasOwnProperty.call(args, 'height');
+  if (hasWidth !== hasHeight) throw new TypeError('Exam 11 rectangle area requires both width and height.');
+  const originalArea = hasWidth
+    ? multiplyRationals(rationalArg(args, 'width'), rationalArg(args, 'height'))
+    : rationalArg(args, 'originalArea');
   const scaleNumerator = rationalArg(args, 'scaleNumerator');
   const scaleDenominator = rationalArg(args, 'scaleDenominator');
   const scale = divideRationals(scaleNumerator, scaleDenominator);
@@ -260,8 +265,48 @@ const similarFigureArea: MathValidator = (input) => {
 const triangleAreaFromAltitude: MathValidator = (input) => {
   const args = record(input);
   const base = rationalArg(args, 'base');
-  const height = rationalArg(args, 'height');
+  let height: Rational;
+  if (Object.prototype.hasOwnProperty.call(args, 'hypotenuseSquared')) {
+    const heightSquared = subtractRationals(
+      rationalArg(args, 'hypotenuseSquared'),
+      multiplyRationals(base, base),
+    );
+    const exactHeight = sqrtRationalExact(heightSquared);
+    if (!exactHeight) throw new RangeError('Exam 11 right-triangle height must be an exact rational length.');
+    height = exactHeight;
+  } else {
+    height = rationalArg(args, 'height');
+  }
   return result(divideRationals(multiplyRationals(base, height), parseRational(2)), args);
+};
+
+const rectangleAreaFromPerimeterAndDifference: MathValidator = (input) => {
+  const args = record(input);
+  const perimeter = rationalArg(args, 'perimeter');
+  const difference = rationalArg(args, 'lengthDifference');
+  const semiperimeter = divideRationals(perimeter, parseRational(2));
+  if (
+    compareRationals(perimeter, parseRational(0)) <= 0 ||
+    compareRationals(difference, parseRational(0)) < 0 ||
+    compareRationals(semiperimeter, difference) <= 0
+  ) throw new RangeError('Exam 11 rectangle dimensions must be positive.');
+  const width = divideRationals(subtractRationals(semiperimeter, difference), parseRational(2));
+  const length = divideRationals(addRationals(semiperimeter, difference), parseRational(2));
+  return result(multiplyRationals(width, length), args);
+};
+
+const linearScaleFromSimilarAreas: MathValidator = (input) => {
+  const args = record(input);
+  const largerArea = rationalArg(args, 'largerArea');
+  const smallerArea = rationalArg(args, 'smallerArea');
+  if (
+    compareRationals(smallerArea, parseRational(0)) <= 0 ||
+    compareRationals(largerArea, smallerArea) <= 0
+  ) throw new RangeError('Exam 11 similar areas must be positive and the larger area must be greater.');
+  const areaRatio = divideRationals(largerArea, smallerArea);
+  const linearScale = sqrtRationalExact(areaRatio);
+  if (!linearScale) throw new RangeError('Exam 11 similar-area ratio must have an exact rational square root.');
+  return result(linearScale, args);
 };
 
 const coordinateDistance: MathValidator = (input) => {
@@ -286,6 +331,8 @@ export const EXAM_11_MATH_VALIDATORS: Readonly<Record<string, MathValidator>> = 
   'exam11.problem-solving-and-data-analysis.compound-percent-change': compoundPercentChange,
   'exam11.problem-solving-and-data-analysis.ratio-part': ratioPart,
   'exam11.geometry-and-trigonometry.similar-area': similarFigureArea,
+  'exam11.geometry-and-trigonometry.rectangle-area': rectangleAreaFromPerimeterAndDifference,
+  'exam11.geometry-and-trigonometry.linear-scale-from-areas': linearScaleFromSimilarAreas,
   'exam11.geometry-and-trigonometry.triangle-area': triangleAreaFromAltitude,
   'exam11.geometry-and-trigonometry.coordinate-distance': coordinateDistance,
 });
