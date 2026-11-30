@@ -30,21 +30,21 @@ function authorSpr(module: ModuleId, index: number, draft: SprDraft) {
 
 export const EXAM_12_MATH_MODULE_2 = Object.freeze([
   authorMc(2, 1, {
-    domain: 'algebra', skill: 'nonlinear-model-inversion-with-domain-condition', isContextual: true,
-    validatorId: 'exam12.algebra.nonlinear-model-inverse',
-    validatorArgs: { quadraticA: 3, quadraticB: 2, quadraticC: -1, displayMultiplier: 2, displayOffset: 5, displayedValue: 243 },
-    stem: 'A greenhouse dashboard computes an interaction index S=3n²+2n−1 for n active grow beds, then displays 2S+5. The display reads 243. If n is a positive integer, how many beds are active?',
+    domain: 'algebra', skill: 'linear-two-constraint-cost-model-and-sequential-adjustment', isContextual: true,
+    validatorId: 'exam12.algebra.linear-two-constraint-price',
+    validatorArgs: { firstWeight: 3, firstQuote: 29, secondWeight: 8, secondQuote: 49, targetWeight: 6, surchargeMultiplier: '1.1', fixedCredit: 3 },
+    stem: 'A courier’s pre-surcharge delivery fee is modeled by F(w)=b+rw dollars, where w is package mass in kilograms. A 3-kg parcel has a pre-surcharge fee of $29, and an 8-kg parcel has a pre-surcharge fee of $49. A 6-kg parcel is then charged a 10% fuel surcharge and receives a $3 account credit. What is the final charge in dollars?',
     difficulty: 'very-hard', difficultyEvidence: [
-      'Undo the display offset and scale to recover the hidden interaction index before solving for n.',
-      'Translate the quadratic model into an equation and solve both algebraic branches exactly.',
-      'Apply the positive-integer count condition to reject the negative algebraic solution.',
+      'Translate two measured package fees into simultaneous linear constraints, eliminate the fixed charge, and recover the per-kilogram rate and fixed charge.',
+      'Apply the recovered linear model to a third package weight that is not one of the quoted observations.',
+      'Apply the 10% surcharge and fixed account credit in the stated order to get the final amount.',
     ],
-    strategy: 'Reverse the dashboard calibration, solve the resulting quadratic for n, and keep the positive integer root.',
-    solution: 'Undoing the display calibration gives S=(243−5)/2=119. Thus 3n²+2n−1=119, so 3n²+2n−120=(3n+20)(n−6)=0. The roots are n=6 and n=−20/3; only 6 is a positive integer bed count.',
-    options: ['119', '6', '238', '-20/3'], key: 'B', traps: {
-      A: 'Trap: report the recovered interaction index S=119 instead of solving the model for the number of beds.',
-      C: 'Trap: subtract the 5-unit display offset but fail to undo the factor of 2, stopping at 243−5=238.',
-      D: 'Trap: keep the negative algebraic root −20/3 even though n is a positive integer count.',
+    strategy: 'Solve the two fee equations for b and r, evaluate F(6), and apply the surcharge and credit.',
+    solution: 'The quotes give b+3r=29 and b+8r=49. Subtracting gives 5r=20, so r=4 and b=17. The 6-kg pre-surcharge fee is 17+6(4)=41. After the 10% surcharge it is 41(1.1)=45.1; subtracting the $3 credit gives $42.10.',
+    options: ['41', '42.1', '45.1', '38'], key: 'B', traps: {
+      A: 'Trap: report the 6-kg model fee of $41 before applying either the surcharge or account credit.',
+      C: 'Trap: add the 10% surcharge to $41 to get $45.10, but forget to subtract the $3 credit.',
+      D: 'Trap: subtract the $3 credit from $41 but omit the 10% surcharge, giving $38.',
     },
   }),
   authorMc(2, 2, {

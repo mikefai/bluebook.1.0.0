@@ -97,17 +97,20 @@ describe('Exam 12 Math content contract', () => {
     })).toThrowError('Exam 12 parabola-line average requires two distinct intersections.');
   });
 
-  it('uses a nonlinear model inversion for M2-01 rather than a repeated percent-and-correction chain', () => {
+  it('uses a linear two-constraint Algebra model for M2-01 and verifies its adjusted price', () => {
     const question = EXAM_12_MATH_MODULE_2.find((item) => item.id === 'sat12-math-m2-01')!;
 
-    expect(question.validatorId).toBe('exam12.algebra.nonlinear-model-inverse');
+    expect(question.domain).toBe('algebra');
+    expect(question.skill).toBe('linear-two-constraint-cost-model-and-sequential-adjustment');
+    expect(question.validatorId).toBe('exam12.algebra.linear-two-constraint-price');
     expect(question.correctAnswer).toBe('B');
+    expect(question.choices.B).toBe('42.1');
     expect(MATH_VALIDATORS.get(question.validatorId)!(question.validatorArgs)).toEqual({
       format: 'mc', correctAnswer: 'B',
     });
     expect(question.difficulty).toBe('very-hard');
     expect(question.difficultyEvidence.length).toBeGreaterThanOrEqual(3);
-    expect(question.stem).toContain('3n²+2n−1');
-    expect(question.stem).toContain('243');
+    expect(question.stem).toContain('10% fuel surcharge');
+    expect(question.solution).toContain('42.1');
   });
 });

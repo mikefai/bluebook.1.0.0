@@ -139,20 +139,20 @@ const stagedScaleInverse: MathValidator = (input) => {
   return result(div(sub(rationalArg(a, 'finalValue'), rationalArg(a, 'addedValue')), multiplier), a);
 };
 
-const nonlinearModelInverse: MathValidator = (input) => {
+const linearTwoConstraintPrice: MathValidator = (input) => {
   const a = record(input);
-  const displayedModelValue = div(
-    sub(rationalArg(a, 'displayedValue'), rationalArg(a, 'displayOffset')),
-    rationalArg(a, 'displayMultiplier'),
+  const firstWeight = rationalArg(a, 'firstWeight');
+  const secondWeight = rationalArg(a, 'secondWeight');
+  const weightSpan = sub(secondWeight, firstWeight);
+  if (weightSpan.numerator === 0n) throw new RangeError('Exam 12 two-quote fee model requires distinct weights.');
+  const firstQuote = rationalArg(a, 'firstQuote');
+  const rate = div(sub(rationalArg(a, 'secondQuote'), firstQuote), weightSpan);
+  const fixedCharge = sub(firstQuote, mul(rate, firstWeight));
+  const targetFee = add(fixedCharge, mul(rate, rationalArg(a, 'targetWeight')));
+  return result(
+    sub(mul(targetFee, rationalArg(a, 'surchargeMultiplier')), rationalArg(a, 'fixedCredit')),
+    a,
   );
-  const roots = quadraticRoots(
-    rationalArg(a, 'quadraticA'),
-    rationalArg(a, 'quadraticB'),
-    sub(rationalArg(a, 'quadraticC'), displayedModelValue),
-  );
-  const valid = roots.filter((root) => compareRationals(root, zero()) > 0 && root.denominator === 1n);
-  if (valid.length !== 1) throw new RangeError('Exam 12 nonlinear model must have exactly one positive integer input.');
-  return result(valid[0]!, a);
 };
 
 const conditionalProbability: MathValidator = (input) => {
@@ -527,7 +527,7 @@ export const EXAM_12_MATH_VALIDATORS: Readonly<Record<string, MathValidator>> = 
   'exam12.problem-solving-and-data-analysis.rate-difference': rateDifferencePercentPoints,
   'exam12.advanced-math.composition-root-condition': composedQuadraticLevelSum,
   'exam12.geometry-and-trigonometry.sector-pi-coefficient': sectorCoefficient,
-  'exam12.algebra.nonlinear-model-inverse': nonlinearModelInverse,
+  'exam12.algebra.linear-two-constraint-price': linearTwoConstraintPrice,
   'exam12.advanced-math.affine-cubic-roots': affineCubicRoots,
   'exam12.problem-solving-and-data-analysis.table-rate-difference': rateDifferencePercentPoints,
   'exam12.algebra.piecewise-inverse': piecewiseInverse,
