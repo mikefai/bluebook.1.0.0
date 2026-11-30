@@ -81,4 +81,33 @@ describe('Exam 12 Math content contract', () => {
       format: 'spr', acceptedAnswers: ['9'],
     });
   });
+
+  it('handles repeated polynomial roots without losing domain multiplicity or inventing an intersection pair', () => {
+    const rational = MATH_VALIDATORS.get('exam12.advanced-math.rational-domain-evaluation')!;
+    expect(rational({
+      numeratorA: 1, numeratorB: 0, numeratorC: -1,
+      denominatorA: 1, denominatorB: -2, denominatorC: 1,
+      evaluationInput: 4,
+    })).toEqual({ format: 'spr', acceptedAnswers: ['8/3'] });
+
+    const parabolaLine = MATH_VALIDATORS.get('exam12.advanced-math.parabola-line-average')!;
+    expect(() => parabolaLine({
+      quadraticA: 1, quadraticB: 0, quadraticC: 0,
+      lineSlope: 2, lineOffset: -1,
+    })).toThrowError('Exam 12 parabola-line average requires two distinct intersections.');
+  });
+
+  it('uses a nonlinear model inversion for M2-01 rather than a repeated percent-and-correction chain', () => {
+    const question = EXAM_12_MATH_MODULE_2.find((item) => item.id === 'sat12-math-m2-01')!;
+
+    expect(question.validatorId).toBe('exam12.algebra.nonlinear-model-inverse');
+    expect(question.correctAnswer).toBe('B');
+    expect(MATH_VALIDATORS.get(question.validatorId)!(question.validatorArgs)).toEqual({
+      format: 'mc', correctAnswer: 'B',
+    });
+    expect(question.difficulty).toBe('very-hard');
+    expect(question.difficultyEvidence.length).toBeGreaterThanOrEqual(3);
+    expect(question.stem).toContain('3n²+2n−1');
+    expect(question.stem).toContain('243');
+  });
 });

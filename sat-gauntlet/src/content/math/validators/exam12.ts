@@ -122,20 +122,37 @@ const rationalDomainAndEvaluation: MathValidator = (input) => {
   const nA = rationalArg(a, 'numeratorA');
   const nB = rationalArg(a, 'numeratorB');
   const nC = rationalArg(a, 'numeratorC');
-  const roots = quadraticRoots(rationalArg(a, 'denominatorA'), rationalArg(a, 'denominatorB'), rationalArg(a, 'denominatorC'));
-  const r1 = roots[0]!;
-  const r2 = roots[1]!;
+  const dA = rationalArg(a, 'denominatorA');
+  const dB = rationalArg(a, 'denominatorB');
+  const dC = rationalArg(a, 'denominatorC');
+  const roots = quadraticRoots(dA, dB, dC);
   const x = rationalArg(a, 'evaluationInput');
-  if (compareRationals(x, r1) === 0 || compareRationals(x, r2) === 0) throw new RangeError('Exam 12 evaluation input is outside the rational function domain.');
+  if (roots.some((root) => compareRationals(x, root) === 0)) throw new RangeError('Exam 12 evaluation input is outside the rational function domain.');
   const numerator = add(add(mul(nA, mul(x, x)), mul(nB, x)), nC);
-  const denominator = mul(rationalArg(a, 'denominatorA'), mul(sub(x, r1), sub(x, r2)));
-  return result(add(add(r1, r2), div(numerator, denominator)), a);
+  const denominator = add(add(mul(dA, mul(x, x)), mul(dB, x)), dC);
+  return result(add(sum(roots), div(numerator, denominator)), a);
 };
 
 const stagedScaleInverse: MathValidator = (input) => {
   const a = record(input);
   const multiplier = rationalArray(a, 'multipliers').reduce(mul, parseRational(1));
   return result(div(sub(rationalArg(a, 'finalValue'), rationalArg(a, 'addedValue')), multiplier), a);
+};
+
+const nonlinearModelInverse: MathValidator = (input) => {
+  const a = record(input);
+  const displayedModelValue = div(
+    sub(rationalArg(a, 'displayedValue'), rationalArg(a, 'displayOffset')),
+    rationalArg(a, 'displayMultiplier'),
+  );
+  const roots = quadraticRoots(
+    rationalArg(a, 'quadraticA'),
+    rationalArg(a, 'quadraticB'),
+    sub(rationalArg(a, 'quadraticC'), displayedModelValue),
+  );
+  const valid = roots.filter((root) => compareRationals(root, zero()) > 0 && root.denominator === 1n);
+  if (valid.length !== 1) throw new RangeError('Exam 12 nonlinear model must have exactly one positive integer input.');
+  return result(valid[0]!, a);
 };
 
 const conditionalProbability: MathValidator = (input) => {
@@ -423,6 +440,8 @@ const stagedPumpTime: MathValidator = (input) => {
 const parabolaLineAverageEvaluation: MathValidator = (input) => {
   const a = record(input);
   const roots = quadraticRoots(rationalArg(a, 'quadraticA'), sub(rationalArg(a, 'quadraticB'), rationalArg(a, 'lineSlope')), sub(rationalArg(a, 'quadraticC'), rationalArg(a, 'lineOffset')));
+  // The item asks for the average of two distinct intersection x-values; a tangent has no such pair.
+  if (roots.length !== 2) throw new RangeError('Exam 12 parabola-line average requires two distinct intersections.');
   const midpoint = div(add(roots[0]!, roots[1]!), two());
   const y = add(add(mul(rationalArg(a, 'quadraticA'), mul(midpoint, midpoint)), mul(rationalArg(a, 'quadraticB'), midpoint)), rationalArg(a, 'quadraticC'));
   return result(y, a);
@@ -508,7 +527,7 @@ export const EXAM_12_MATH_VALIDATORS: Readonly<Record<string, MathValidator>> = 
   'exam12.problem-solving-and-data-analysis.rate-difference': rateDifferencePercentPoints,
   'exam12.advanced-math.composition-root-condition': composedQuadraticLevelSum,
   'exam12.geometry-and-trigonometry.sector-pi-coefficient': sectorCoefficient,
-  'exam12.algebra.staged-scale-context': stagedScaleInverse,
+  'exam12.algebra.nonlinear-model-inverse': nonlinearModelInverse,
   'exam12.advanced-math.affine-cubic-roots': affineCubicRoots,
   'exam12.problem-solving-and-data-analysis.table-rate-difference': rateDifferencePercentPoints,
   'exam12.algebra.piecewise-inverse': piecewiseInverse,

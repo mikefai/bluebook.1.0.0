@@ -30,21 +30,21 @@ function authorSpr(module: ModuleId, index: number, draft: SprDraft) {
 
 export const EXAM_12_MATH_MODULE_2 = Object.freeze([
   authorMc(2, 1, {
-    domain: 'algebra', skill: 'compound-scaling-and-fixed-adjustment', isContextual: true,
-    validatorId: 'exam12.algebra.staged-scale-context',
-    validatorArgs: { multipliers: ['1.25', '0.9'], finalValue: 107, addedValue: 8 },
-    stem: 'A museum sensor reading is increased by 25%, then reduced by 10% of the increased reading. A final correction adds 8 units, displaying 107. What was the original reading?',
+    domain: 'algebra', skill: 'nonlinear-model-inversion-with-domain-condition', isContextual: true,
+    validatorId: 'exam12.algebra.nonlinear-model-inverse',
+    validatorArgs: { quadraticA: 3, quadraticB: 2, quadraticC: -1, displayMultiplier: 2, displayOffset: 5, displayedValue: 243 },
+    stem: 'A greenhouse dashboard computes an interaction index S=3n²+2n−1 for n active grow beds, then displays 2S+5. The display reads 243. If n is a positive integer, how many beds are active?',
     difficulty: 'very-hard', difficultyEvidence: [
-      'Interpret the 25% rise and 10% reduction as consecutive multipliers applied to different intermediate values.',
-      'Undo the final fixed calibration before reversing the two scale changes.',
-      'Check the inverse by applying the original increase, fractional reduction, and calibration in sequence.',
+      'Undo the display offset and scale to recover the hidden interaction index before solving for n.',
+      'Translate the quadratic model into an equation and solve both algebraic branches exactly.',
+      'Apply the positive-integer count condition to reject the negative algebraic solution.',
     ],
-    strategy: 'Subtract the correction, undo the 10% reduction, and then undo the 25% increase.',
-    solution: 'Before correction the reading was 107−8=99. Undo the 10% reduction: 99/0.9=110. Then undo the 25% increase: 110/1.25=88.',
-    options: ['396/5', '88', '99', '110'], key: 'B', traps: {
-      A: 'Trap: undo only the 25% increase, computing 99/1.25=396/5, and omit reversing the 10% reduction.',
-      C: 'Trap: report the value after both percentage changes but before reversing the final +8 correction.',
-      D: 'Trap: report the intermediate reading after the 25% increase and before the later reduction.',
+    strategy: 'Reverse the dashboard calibration, solve the resulting quadratic for n, and keep the positive integer root.',
+    solution: 'Undoing the display calibration gives S=(243−5)/2=119. Thus 3n²+2n−1=119, so 3n²+2n−120=(3n+20)(n−6)=0. The roots are n=6 and n=−20/3; only 6 is a positive integer bed count.',
+    options: ['119', '6', '238', '-20/3'], key: 'B', traps: {
+      A: 'Trap: report the recovered interaction index S=119 instead of solving the model for the number of beds.',
+      C: 'Trap: subtract the 5-unit display offset but fail to undo the factor of 2, stopping at 243−5=238.',
+      D: 'Trap: keep the negative algebraic root −20/3 even though n is a positive integer count.',
     },
   }),
   authorMc(2, 2, {
