@@ -422,16 +422,16 @@ const MODULE_2_DRAFTS: readonly ItemDraft[] = [
   {
     domain: 'standard-english-conventions', subject: 'literature', skill: 'verb-complementation', difficulty: 'very-hard', key: 'D',
     passage: 'A fictional essay compares two narrators of the same journey. One keeps a compact itinerary of the route, while the other lingers over what the traveler noticed at each stop. The editor’s notes say the first account is meant to guide a reader through the sequence, not to reproduce every observation along the way.',
-    stem: 'Which choice completes the sentence so that it conforms to the conventions of Standard English? “The first narrator avoids ____ every stop and later intends ____ the route’s sequence for readers.”',
+    stem: 'Which choice completes the sentence so that it conforms to the conventions of Standard English? “The first narrator avoids ____ every stop and later hopes ____ the route’s sequence for readers.”',
     answer: 'describing … to preserve',
     wrongOptions: [
-      { text: 'to describe … preserving', trap: 'using an infinitive after a verb that takes a gerund and a gerund after a verb that takes an infinitive', explanation: '“avoids” takes “describing,” while “intends” takes the infinitive “to preserve.”' },
-      { text: 'describing … preserving', trap: 'using a gerund after the second governing verb', explanation: 'the gerund is correct after “avoids,” but “intends” takes the infinitive “to preserve.”' },
-      { text: 'to describe … to preserve', trap: 'using an infinitive after the first governing verb', explanation: 'the infinitive is correct after “intends,” but “avoids” takes a gerund.' },
+      { text: 'to describe … preserving', trap: 'using incorrect complement forms after both governing verbs', explanation: '“avoids” takes “describing,” and in this sentence “hopes” requires the infinitive “to preserve.”' },
+      { text: 'describing … preserving', trap: 'using a gerund instead of the infinitive after “hopes”', explanation: '“describing” is correct after “avoids,” but this sentence requires “to preserve” after “hopes.”' },
+      { text: 'to describe … to preserve', trap: 'using an infinitive instead of the gerund after “avoids”', explanation: '“to preserve” is correct after “hopes,” but “avoids” is followed by “describing.”' },
     ],
-    solution: 'The verb “avoids” takes the gerund “describing,” while “intends” takes the infinitive “to preserve.” The two blanks are governed by different verbs, so copying the same form into both positions would break one clause.',
+    solution: 'The first blank follows “avoids,” so “describing” is the correct gerund. The second follows “hopes,” which takes the infinitive in this sentence: “to preserve.” Thus only “describing … to preserve” completes both clauses.',
     strategy: 'Identify the verb governing each blank separately, then choose its gerund or infinitive complement.',
-    difficultyEvidence: ['The reader must resolve two verb-complement patterns in one sentence rather than repeat one parallel form.', 'The first blank is governed by “avoids,” which takes a gerund; the second is governed by “intends,” which takes an infinitive.', 'The passage explains the narrators’ different aims but does not supply either grammatical form.'],
+    difficultyEvidence: ['The reader must resolve two verb-complement patterns in one sentence rather than carry one form across both blanks.', 'The first blank follows “avoids” and takes a gerund; the second follows “hopes” and requires an infinitive in this sentence.', 'The passage explains the narrators’ different aims but does not supply either grammatical form.'],
   },
 ];
 
