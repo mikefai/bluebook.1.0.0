@@ -32,19 +32,19 @@ export const EXAM_12_MATH_MODULE_2 = Object.freeze([
   authorMc(2, 1, {
     domain: 'algebra', skill: 'compound-scaling-and-fixed-adjustment', isContextual: true,
     validatorId: 'exam12.algebra.staged-scale-context',
-    validatorArgs: { multipliers: ['1.2', '0.75'], finalValue: 96, addedValue: 6 },
-    stem: 'A lab instrument’s reading is increased by 20%, then reduced by 25%. A later calibration adds 6 units, producing a displayed reading of 96. What was the reading before these changes?',
+    validatorArgs: { multipliers: ['1.25', '0.9'], finalValue: 107, addedValue: 8 },
+    stem: 'A museum sensor reading is increased by 25%, then reduced by 10% of the increased reading. A final correction adds 8 units, displaying 107. What was the original reading?',
     difficulty: 'very-hard', difficultyEvidence: [
-      'Model the increase and reduction as consecutive multipliers, since the second rate acts on the changed value.',
-      'Remove the final additive calibration before undoing the percentage changes.',
-      'Divide by the combined multiplier and verify by applying all three stages in their stated order.',
+      'Interpret the 25% rise and 10% reduction as consecutive multipliers applied to different intermediate values.',
+      'Undo the final fixed calibration before reversing the two scale changes.',
+      'Check the inverse by applying the original increase, fractional reduction, and calibration in sequence.',
     ],
-    strategy: 'Subtract the calibration, divide by 1.2·0.75, and check the result forward through the model.',
-    solution: 'The combined scale factor is 0.9. Before the calibration the reading was 96−6=90; therefore the original reading was 90/0.9=100.',
-    options: ['90', '100', '108', '112'], key: 'B', traps: {
-      A: 'Trap: undo the final +6 adjustment but stop before reversing the compounded percentage changes.',
-      C: 'Trap: reverse only the 25% decrease, dividing 90 by 0.75 while omitting the initial increase.',
-      D: 'Trap: treat the percentages as a 5% net increase and divide 90 by 1.05.',
+    strategy: 'Subtract the correction, undo the 10% reduction, and then undo the 25% increase.',
+    solution: 'Before correction the reading was 107−8=99. Undo the 10% reduction: 99/0.9=110. Then undo the 25% increase: 110/1.25=88.',
+    options: ['396/5', '88', '99', '110'], key: 'B', traps: {
+      A: 'Trap: undo only the 25% increase, computing 99/1.25=396/5, and omit reversing the 10% reduction.',
+      C: 'Trap: report the value after both percentage changes but before reversing the final +8 correction.',
+      D: 'Trap: report the intermediate reading after the 25% increase and before the later reduction.',
     },
   }),
   authorMc(2, 2, {
@@ -76,10 +76,10 @@ export const EXAM_12_MATH_MODULE_2 = Object.freeze([
     ],
     strategy: 'Compute 56/80 and 45/75 as percentages, then take Group II minus Group I.',
     solution: 'Group I has a 60% rate and Group II has a 70% rate, so Group II is higher by 10 percentage points.',
-    options: ['5', '8', '10', '12'], key: 'C', traps: {
-      A: 'Trap: average the 10-point difference with another assumed change and report half of it.',
-      B: 'Trap: subtract the raw counts 56−45 and round rather than comparing the two rates.',
-      D: 'Trap: compare the denominators 80 and 75 instead of dividing successes by trials.',
+    options: ['60', '11', '10', '5'], key: 'C', traps: {
+      A: 'Trap: report Group I’s 45/75=60% success rate instead of comparing the groups.',
+      B: 'Trap: subtract raw success counts, 56−45=11, rather than converting both groups to rates.',
+      D: 'Trap: subtract trial totals, 80−75=5, instead of comparing success percentages.',
     },
   }),
   authorMc(2, 4, {
@@ -107,7 +107,7 @@ export const EXAM_12_MATH_MODULE_2 = Object.freeze([
       rightNumeratorSlope: 3, rightNumeratorOffset: -2, rightDenominatorSlope: 1, rightDenominatorOffset: 1,
       selection: 'maximum', answerMultiplier: 2, answerOffset: 1,
     },
-    stem: 'Solve (x+2)/(x−1)=(3x−2)/(x+1). Of the solutions allowed by the original denominators, what is the value of 2x+1?',
+    stem: 'Solve (x+2)/(x−1)=(3x−2)/(x+1). Among the solutions allowed by the original denominators, use the larger solution to find 2x+1.',
     difficulty: 'very-hard', difficultyEvidence: [
       'Cross-multiply to derive a quadratic equation from the two rational expressions.',
       'Solve for both candidate roots and compare them after factoring or using the quadratic formula.',
@@ -137,26 +137,26 @@ export const EXAM_12_MATH_MODULE_2 = Object.freeze([
   authorMc(2, 7, {
     domain: 'advanced-math', skill: 'radical-equation-with-domain-and-quadratic-output', isContextual: false,
     validatorId: 'exam12.advanced-math.radical-domain-equation',
-    validatorArgs: { radicandMultiplier: 1, radicandOffset: 6, rhsOffset: 0, answerQuadraticA: 1, answerLinearB: -2, answerConstant: 0 },
-    stem: 'The equation √(x+6)=x has one real solution. What is the value of x²−2x?',
+    validatorArgs: { radicandMultiplier: 1, radicandOffset: 6, rhsOffset: 0, answerQuadraticA: 1, answerLinearB: 2, answerConstant: 1 },
+    stem: 'The equation √(x+6)=x has one real solution. What is the value of x²+2x+1?',
     difficulty: 'very-hard', difficultyEvidence: [
       'Square both sides to form a quadratic equation and find its candidate roots.',
       'Apply the original radical equation’s domain and nonnegative-right-side restriction to remove an extraneous root.',
-      'Evaluate a quadratic expression at the surviving solution rather than reporting x itself.',
+      'Evaluate the requested shifted quadratic at the surviving solution rather than stopping at x or reporting x².',
     ],
-    strategy: 'Solve x+6=x², reject the negative candidate using the original equation, and evaluate x²−2x.',
-    solution: 'Squaring gives x²−x−6=0, so x=3 or −2. Since √(x+6) cannot equal a negative x, only x=3 works. Then x²−2x=9−6=3.',
-    options: ['6', '3', '-2', '9'], key: 'B', traps: {
-      A: 'Trap: use the radicand x+6 at x=3 as the requested output rather than evaluating x²−2x.',
-      C: 'Trap: select the extraneous negative root created by squaring.',
-      D: 'Trap: report x² at x=3 but omit the subtraction of 2x.',
+    strategy: 'Solve x+6=x², reject the negative candidate using the original equation, then evaluate (x+1)².',
+    solution: 'Squaring gives x²−x−6=0, so x=3 or −2. The negative candidate fails the original equation, leaving x=3. Then x²+2x+1=9+6+1=16.',
+    options: ['9', '16', '1', '3'], key: 'B', traps: {
+      A: 'Trap: report x²=9 at the valid root but omit the requested +2x+1 terms.',
+      C: 'Trap: substitute the extraneous root −2 into (x+1)², obtaining 1, without checking it in the original radical equation.',
+      D: 'Trap: report the solved input x=3 rather than evaluate the requested expression.',
     },
   }),
   authorMc(2, 8, {
     domain: 'algebra', skill: 'ratio-total-and-difference', isContextual: true,
     validatorId: 'exam12.algebra.ratio-difference',
     validatorArgs: { total: 84, leftParts: 7, rightParts: 5 },
-    stem: 'Two quantities are in the ratio 7:5 and have a combined total of 84. What is the difference between the larger and smaller quantity?',
+    stem: 'A landscaping crew divides an 84-square-foot planting bed between two seed mixes in a 7:5 area ratio. How many more square feet are assigned to the larger allocation than the smaller one?',
     difficulty: 'hard', difficultyEvidence: [
       'Translate the ratio into a total of 12 equal parts and determine one part from the given sum.',
       'Use the difference of two parts rather than reporting either quantity or the total.',
@@ -300,19 +300,19 @@ export const EXAM_12_MATH_MODULE_2 = Object.freeze([
   authorMc(2, 17, {
     domain: 'advanced-math', skill: 'exponential-equation-base-conversion', isContextual: false,
     validatorId: 'exam12.advanced-math.exponential-equation-transform',
-    validatorArgs: { leftExponentMultiplier: 1, leftExponentOffset: 1, baseExponent: 4, rightExponentOffset: -2, answerQuadraticA: 1, answerLinearB: -2 },
-    stem: 'Solve 2^(x+1)=16^(x−2). What is the value of x²−2x?',
+    validatorArgs: { leftExponentMultiplier: 1, leftExponentOffset: 1, baseExponent: 4, rightExponentOffset: -2, answerQuadraticA: 0, answerLinearB: 3, answerConstant: 2 },
+    stem: 'Solve 2^(x+1)=16^(x−2). What is the value of 3x+2?',
     difficulty: 'very-hard', difficultyEvidence: [
       'Rewrite 16 as a power of 2 so both sides have the same exponential base.',
       'Equate exponents and solve the resulting linear equation for x.',
-      'Substitute x into the requested quadratic expression instead of reporting the exponent solution.',
+      'Evaluate the separate linear output expression after finding x instead of reporting the exponent solution.',
     ],
-    strategy: 'Use 16=2⁴, equate x+1=4(x−2), solve, then evaluate x²−2x.',
-    solution: 'The exponents satisfy x+1=4x−8, so x=3. Then x²−2x=9−6=3.',
-    options: ['3', '1', '6', '9'], key: 'A', traps: {
-      B: 'Trap: solve for x correctly but report x−2 instead of evaluating x²−2x.',
-      C: 'Trap: calculate 2x at x=3 and omit the square term.',
-      D: 'Trap: report x² at x=3 and omit the subtraction of 2x.',
+    strategy: 'Use 16=2⁴, equate x+1=4(x−2), solve for x, then evaluate 3x+2.',
+    solution: 'The exponents satisfy x+1=4x−8, so x=3. Then 3x+2=9+2=11.',
+    options: ['11', '1', '6', '9'], key: 'A', traps: {
+      B: 'Trap: solve for x correctly but report x−2=1 instead of evaluating 3x+2.',
+      C: 'Trap: calculate 2x=6 and omit the additional x term and constant 2.',
+      D: 'Trap: report x²=9 at x=3 instead of evaluating the requested linear expression.',
     },
   }),
   authorSpr(2, 18, {
@@ -371,10 +371,10 @@ export const EXAM_12_MATH_MODULE_2 = Object.freeze([
     ],
     strategy: 'Subtract two hourly charges from $128 to find the fee, then add five hourly charges.',
     solution: 'The call-out fee is 128−2(45)=$38. For 5 hours, the cost is 38+5(45)=$263.',
-    options: ['240', '253', '263', '275'], key: 'C', traps: {
-      A: 'Trap: multiply the hourly rate by the five hours and omit the fixed call-out fee.',
-      B: 'Trap: add only four hourly charges to the fixed fee, using the target time minus one.',
-      D: 'Trap: add six hourly charges to the fixed fee by counting the two-hour calibration visit as additional time.',
+    options: ['225', '218', '263', '308'], key: 'C', traps: {
+      A: 'Trap: multiply the hourly rate by five, 5·45=$225, and omit the fixed call-out fee.',
+      B: 'Trap: add only four hourly charges to the fixed fee: 38+4·45=$218.',
+      D: 'Trap: add six hourly charges to the fixed fee: 38+6·45=$308.',
     },
   }),
   authorMc(2, 22, {

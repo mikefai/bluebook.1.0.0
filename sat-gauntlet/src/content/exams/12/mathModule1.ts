@@ -32,19 +32,20 @@ export const EXAM_12_MATH_MODULE_1 = Object.freeze([
   authorMc(1, 1, {
     domain: 'algebra', skill: 'system-model-and-linear-combination', isContextual: true,
     validatorId: 'exam12.algebra.system-combination',
-    validatorArgs: { a: 3, b: 2, c: 26, d: 1, e: 1, f: 10, xMultiplier: 2, yMultiplier: 1, outputOffset: 0 },
-    stem: 'A batch of metal tags uses two designs, X and Y. Three X tags and two Y tags have a combined mass of 26 grams, and one tag of each design has a combined mass of 10 grams. What is the mass, in grams, of two X tags and one Y tag?',
-    difficulty: 'very-hard', difficultyEvidence: [
+    validatorArgs: { a: 3, b: 2, c: 26, d: 1, e: 1, f: 10, xMultiplier: 2, yMultiplier: -1, outputOffset: 0 },
+    stem: 'A batch of metal tags uses two designs, X and Y. Three X tags and two Y tags have a combined mass of 26 grams, and one tag of each design has a combined mass of 10 grams. How many grams heavier are two X tags than one Y tag?',
+    difficulty: 'hard', difficultyEvidence: [
       'Translate two distinct mass statements into a simultaneous system before calculating either unknown.',
       'Solve the coupled equations rather than treating either total as a single-tag measurement.',
-      'Use both solved tag masses in the requested new combination, which differs from either displayed total.',
+      'Substitute back to recover both individual tag masses after eliminating one variable.',
+      'Form the requested signed combination only after solving for both masses; it is not either displayed total.',
     ],
-    strategy: 'Let x and y be the tag masses; solve 3x+2y=26 and x+y=10, then evaluate 2x+y.',
-    solution: 'From x+y=10, y=10−x. Substituting gives 3x+20−2x=26, so x=6 and y=4. Therefore 2x+y=12+4=16 grams.',
-    options: ['6', '16', '10', '20'], key: 'B', traps: {
-      A: 'Trap: report the solved mass of one X tag instead of calculating the requested two-X/one-Y combination.',
-      C: 'Trap: repeat the displayed combined mass of one X and one Y rather than forming the new combination.',
-      D: 'Trap: double the displayed pair total of 10, although the requested set replaces one Y with one X.',
+    strategy: 'Let x and y be the tag masses; subtract twice x+y=10 from 3x+2y=26, then solve for y and evaluate 2x−y.',
+    solution: 'Subtracting 2(x+y=10) from 3x+2y=26 gives x=6. Then y=10−6=4, so 2x−y=12−4=8 grams.',
+    options: ['6', '8', '16', '4'], key: 'B', traps: {
+      A: 'Trap: report the solved mass of one X tag instead of calculating the requested two-X-minus-one-Y difference.',
+      C: 'Trap: subtract the displayed totals 26−10=16, which corresponds to 2x+y rather than the requested 2x−y.',
+      D: 'Trap: report the solved mass of one Y tag rather than the requested difference.',
     },
   }),
   authorMc(1, 2, {
@@ -79,7 +80,7 @@ export const EXAM_12_MATH_MODULE_1 = Object.freeze([
     options: ['8', '10', '14', '2/3'], key: 'B', traps: {
       A: 'Trap: subtract 6 from the right-hand constant 14 after solving instead of evaluating 3p−4.',
       C: 'Trap: report 3p=14, the intermediate product, without applying the requested minus 4.',
-      D: 'Trap: use the difference 11−3 from the displayed constants and ignore the variable terms.',
+      D: 'Trap: substitute p into p−4 instead of 3p−4, giving 14/3−4=2/3.',
     },
   }),
   authorSpr(1, 4, {
@@ -116,19 +117,24 @@ export const EXAM_12_MATH_MODULE_1 = Object.freeze([
   authorMc(1, 6, {
     domain: 'problem-solving-and-data-analysis', skill: 'conditional-probability-from-joint-counts', isContextual: true,
     validatorId: 'exam12.problem-solving-and-data-analysis.conditional-probability',
-    validatorArgs: { desiredAndCondition: 36, otherConditionCount: 24 },
-    stem: 'A quality-control batch contains 108 items: 36 are both type A and flagged, 24 other items are flagged, and 48 are unflagged. If one flagged item is selected at random, what is the probability it is type A?',
+    validatorArgs: {
+      desiredAndCondition: 36, otherConditionCount: 24,
+      desiredPassNumerator: 3, desiredPassDenominator: 4,
+      otherPassNumerator: 1, otherPassDenominator: 3,
+    },
+    stem: 'A quality-control batch contains 108 items: 36 are both type A and flagged, 24 other items are flagged, and 48 are unflagged. A second screen passes 3/4 of the type-A flagged items and 1/3 of the other flagged items. If one item that passes both the flag and second screen is selected, what is the probability it is type A?',
     difficulty: 'very-hard', difficultyEvidence: [
       'Identify the flagged items as the restricted sample space after the condition is given.',
       'Combine the two disjoint flagged groups to find the conditional denominator.',
-      'Divide the joint type-A-and-flagged count by the flagged total, not by the entire batch.',
+      'Apply each group’s separate second-screen pass rate to find how many flagged items survive the additional screen.',
+      'Recompute the conditional sample space using only items that pass both filters, then divide its type-A count by that filtered total.',
     ],
-    strategy: 'Compute P(A given flagged) as the A-and-flagged count divided by all flagged items.',
-    solution: 'There are 36+24=60 flagged items. Of these, 36 are type A, so the conditional probability is 36/60=3/5.',
-    options: ['1/3', '2/5', '5/9', '3/5'], key: 'D', traps: {
-      A: 'Trap: use all 108 batch items as the denominator, finding the unconditional probability that an item is A and flagged.',
-      B: 'Trap: divide the 24 other flagged items by the 60 flagged total, finding the complement event.',
-      C: 'Trap: compute the chance that an item is flagged, 60/108, rather than the conditional chance it is type A given a flag.',
+    strategy: 'Apply each second-screen rate to its flagged subgroup, then divide surviving type-A items by all survivors.',
+    solution: 'The screen passes 36(3/4)=27 type-A flagged items and 24(1/3)=8 other flagged items. Among the 35 items passing both stages, 27 are type A, so the probability is 27/35.',
+    options: ['3/5', '3/4', '8/35', '27/35'], key: 'D', traps: {
+      A: 'Trap: use the original flagged counts, 36/(36+24)=3/5, and ignore the second-screen rates.',
+      B: 'Trap: report the screen pass rate for type A rather than the probability of type A given a pass.',
+      C: 'Trap: divide the 8 surviving non-A items by all 35 survivors, giving the complementary conditional probability.',
     },
   }),
   authorSpr(1, 7, {
@@ -156,9 +162,9 @@ export const EXAM_12_MATH_MODULE_1 = Object.freeze([
     ],
     strategy: 'Set the inequality to equality, solve for z, and substitute into the affine definition of z.',
     solution: 'The left side is 9−6z, so 9−6z=3 gives z=1. Then 4x−1=1, so x=1/2.',
-    options: ['1/2', '1', '-1/2', '2'], key: 'A', traps: {
+    options: ['1/2', '1', '0', '2'], key: 'A', traps: {
       B: 'Trap: report the equality boundary z=1 without converting it back to x.',
-      C: 'Trap: reverse the sign while isolating z, obtaining −1 before inverting the variable transform.',
+      C: 'Trap: reverse the sign and obtain z=−1, then convert that mistaken boundary through 4x−1=−1 to get x=0.',
       D: 'Trap: add the transform offset twice and report 2 instead of solving 4x−1=1.',
     },
   }),
@@ -354,7 +360,7 @@ export const EXAM_12_MATH_MODULE_1 = Object.freeze([
     ],
     strategy: 'Solve (3x−3)²=9, obtain both roots, then apply x>0.',
     solution: 'The equation gives (3x−3)²=9, so 3x−3=±3. Thus x=2 or 0; the condition x>0 selects x=2.',
-    options: ['0', '2', '4', '-2'], key: 'B', traps: {
+    options: ['0', '2', '3', '-2'], key: 'B', traps: {
       A: 'Trap: select the excluded equality case x=0 even though the question requires x>0.',
       C: 'Trap: report u=3 as x without inverting u=3x−3.',
       D: 'Trap: reverse the sign when solving the negative branch and overlook the positive-domain condition.',
@@ -363,19 +369,19 @@ export const EXAM_12_MATH_MODULE_1 = Object.freeze([
   authorMc(1, 21, {
     domain: 'problem-solving-and-data-analysis', skill: 'linear-trend-extrapolation', isContextual: true,
     validatorId: 'exam12.problem-solving-and-data-analysis.affine-function-evaluation',
-    validatorArgs: { x1: 2, y1: 11, x2: 4, y2: 17, targetX: 9 },
-    stem: 'A machine records paired calibration readings (2,11), (4,17), and (6,23), following a constant-rate trend. According to the trend, what reading corresponds to input 9?',
+    validatorArgs: { x1: 2, y1: 11, x2: 4, y2: 17, targetX: 9, outputMultiplier: '1/2', outputOffset: 4 },
+    stem: 'A machine records readings of 11, 17, and 23 at control inputs 2, 4, and 6, respectively, following an affine pattern. A dashboard reports one-half of the machine reading plus 4. What dashboard reading corresponds to control input 9?',
     difficulty: 'very-hard', difficultyEvidence: [
-      'Infer the constant rate of change from the displayed input-output pairs.',
-      'Recover the additive starting offset instead of extrapolating by multiplying the input alone.',
-      'Extend the resulting affine model beyond the measured input interval to input 9.',
+      'Infer the sensor’s rate of change from the input-reading pairs rather than using a rate supplied by the stem.',
+      'Recover the sensor’s additive offset and extrapolate its affine model to input 9.',
+      'Apply the dashboard’s separate scale and offset only after finding the extrapolated sensor reading.',
     ],
-    strategy: 'Find the slope from two pairs, derive the intercept, and evaluate the model at 9.',
-    solution: 'The slope is (17−11)/(4−2)=3. The intercept is 11−3(2)=5, so the model gives 3(9)+5=32.',
-    options: ['30', '29', '32', '35'], key: 'C', traps: {
-      A: 'Trap: multiply the input 9 by the rate 3 but omit the nonzero intercept.',
-      B: 'Trap: substitute input 8 instead of the requested input 9, giving 3(8)+5=29.',
-      D: 'Trap: treat 11 as the reading at input 1, then add 3·(9−1)=24 instead of anchoring the model at input 2.',
+    strategy: 'Find the sensor slope and intercept, predict its reading at 9, then apply the dashboard conversion.',
+    solution: 'The sensor slope is (17−11)/(4−2)=3, and its intercept is 11−3(2)=5. At input 9 the sensor reads 3(9)+5=32. The dashboard reports 32/2+4=20.',
+    options: ['35/2', '16', '20', '32'], key: 'C', traps: {
+      A: 'Trap: omit the sensor intercept, use 3·9=27, then apply the dashboard conversion: 27/2+4=35/2.',
+      B: 'Trap: find the correct sensor reading 32 and apply the one-half scale but omit the dashboard’s +4 offset.',
+      D: 'Trap: report the extrapolated sensor reading 32 before applying the dashboard conversion.',
     },
   }),
   authorMc(1, 22, {

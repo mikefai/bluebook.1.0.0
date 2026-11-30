@@ -27,4 +27,58 @@ describe('Exam 12 Math content contract', () => {
     expect(repository.get(12)).toEqual(EXAM_12);
     expect(repository.get(12)?.questions).toHaveLength(98);
   });
+
+  it('keeps at least 18 substantive very-hard Math items after review', () => {
+    const math = [...EXAM_12_MATH_MODULE_1, ...EXAM_12_MATH_MODULE_2];
+    const substantiveVeryHardIds = [
+      'sat12-math-m1-02', 'sat12-math-m1-04', 'sat12-math-m1-06', 'sat12-math-m1-08',
+      'sat12-math-m1-09', 'sat12-math-m1-11', 'sat12-math-m1-13', 'sat12-math-m1-15',
+      'sat12-math-m1-18', 'sat12-math-m1-20', 'sat12-math-m1-21',
+      'sat12-math-m2-01', 'sat12-math-m2-02', 'sat12-math-m2-05', 'sat12-math-m2-07',
+      'sat12-math-m2-10', 'sat12-math-m2-12', 'sat12-math-m2-14', 'sat12-math-m2-15',
+      'sat12-math-m2-17', 'sat12-math-m2-19', 'sat12-math-m2-20', 'sat12-math-m2-22',
+    ];
+
+    expect(substantiveVeryHardIds.length).toBeGreaterThanOrEqual(18);
+    for (const id of substantiveVeryHardIds) {
+      const question = math.find((item) => item.id === id);
+      expect(question?.difficulty, id).toBe('very-hard');
+      expect(question?.difficultyEvidence.length, id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('independently resolves rational, area, repeated-root, piecewise, and ratio edge mutations', () => {
+    const rationalQuestion = EXAM_12_MATH_MODULE_1.find((question) => question.id === 'sat12-math-m1-04')!;
+    const rationalValidator = MATH_VALIDATORS.get(rationalQuestion.validatorId)!;
+    expect(rationalValidator({
+      ...rationalQuestion.validatorArgs,
+      denominatorA: 2,
+      denominatorB: -2,
+      denominatorC: -12,
+    })).toEqual({ format: 'spr', acceptedAnswers: ['9/4'] });
+
+    const areaValidator = MATH_VALIDATORS.get('exam12.geometry-and-trigonometry.linear-map-area')!;
+    expect(areaValidator({ m11: -1, m12: 0, m21: 0, m22: 1, originalArea: 20 })).toEqual({
+      format: 'spr', acceptedAnswers: ['20'],
+    });
+
+    const transformedQuadratic = MATH_VALIDATORS.get('exam12.advanced-math.transformed-quadratic-sum')!;
+    expect(transformedQuadratic({ a: 1, b: -2, c: 1, variableMultiplier: 1, variableOffset: 0 })).toEqual({
+      format: 'spr', acceptedAnswers: ['1'],
+    });
+
+    const piecewise = MATH_VALIDATORS.get('exam12.algebra.piecewise-inverse')!;
+    expect(piecewise({ leftSlope: 4, leftOffset: 7, threshold: 10, rightSlope: 3, rightOffset: 17, target: 47 })).toEqual({
+      format: 'spr', acceptedAnswers: ['10'],
+    });
+
+    const ratio = MATH_VALIDATORS.get('exam12.algebra.ratio-difference')!;
+    expect(ratio({ total: 84, leftParts: 5, rightParts: 7 })).toEqual({ format: 'spr', acceptedAnswers: ['14'] });
+
+    const largerRootItem = EXAM_12_MATH_MODULE_2.find((question) => question.id === 'sat12-math-m2-05')!;
+    expect(largerRootItem.stem).toContain('larger solution');
+    expect(MATH_VALIDATORS.get(largerRootItem.validatorId)!(largerRootItem.validatorArgs)).toEqual({
+      format: 'spr', acceptedAnswers: ['9'],
+    });
+  });
 });

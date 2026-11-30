@@ -69,6 +69,10 @@ function sub(left: Rational, right: Rational): Rational { return subtractRationa
 function mul(left: Rational, right: Rational): Rational { return multiplyRationals(left, right); }
 function div(left: Rational, right: Rational): Rational { return divideRationals(left, right); }
 function sum(values: readonly Rational[]): Rational { return values.reduce(add, zero()); }
+function absolute(value: Rational): Rational { return value.numerator < 0n ? negateRational(value) : value; }
+function unique(values: readonly Rational[]): Rational[] {
+  return values.filter((value, index) => values.findIndex((candidate) => compareRationals(candidate, value) === 0) === index);
+}
 
 function quadraticRoots(a: Rational, b: Rational, c: Rational): Rational[] {
   if (a.numerator === 0n) throw new RangeError('Exam 12 quadratic must have a nonzero leading coefficient.');
@@ -76,7 +80,7 @@ function quadraticRoots(a: Rational, b: Rational, c: Rational): Rational[] {
   const root = sqrtRationalExact(discriminant);
   if (!root) throw new RangeError('Exam 12 quadratic must have exact rational roots.');
   const denominator = mul(two(), a);
-  return [div(add(negateRational(b), root), denominator), div(sub(negateRational(b), root), denominator)];
+  return unique([div(add(negateRational(b), root), denominator), div(sub(negateRational(b), root), denominator)]);
 }
 
 function affine(value: Rational, multiplier: Rational, offset: Rational): Rational {
@@ -124,7 +128,7 @@ const rationalDomainAndEvaluation: MathValidator = (input) => {
   const x = rationalArg(a, 'evaluationInput');
   if (compareRationals(x, r1) === 0 || compareRationals(x, r2) === 0) throw new RangeError('Exam 12 evaluation input is outside the rational function domain.');
   const numerator = add(add(mul(nA, mul(x, x)), mul(nB, x)), nC);
-  const denominator = mul(sub(x, r1), sub(x, r2));
+  const denominator = mul(rationalArg(a, 'denominatorA'), mul(sub(x, r1), sub(x, r2)));
   return result(add(add(r1, r2), div(numerator, denominator)), a);
 };
 
@@ -136,9 +140,15 @@ const stagedScaleInverse: MathValidator = (input) => {
 
 const conditionalProbability: MathValidator = (input) => {
   const a = record(input);
-  const desired = rationalArg(a, 'desiredAndCondition');
-  const total = add(desired, rationalArg(a, 'otherConditionCount'));
-  return result(div(desired, total), a);
+  const desiredPassed = mul(
+    rationalArg(a, 'desiredAndCondition'),
+    div(rationalArg(a, 'desiredPassNumerator'), rationalArg(a, 'desiredPassDenominator')),
+  );
+  const otherPassed = mul(
+    rationalArg(a, 'otherConditionCount'),
+    div(rationalArg(a, 'otherPassNumerator'), rationalArg(a, 'otherPassDenominator')),
+  );
+  return result(div(desiredPassed, add(desiredPassed, otherPassed)), a);
 };
 
 const exponentialTime: MathValidator = (input) => {
@@ -251,7 +261,10 @@ const affineFunctionEvaluation: MathValidator = (input) => {
   const a = record(input);
   const slope = div(sub(rationalArg(a, 'y2'), rationalArg(a, 'y1')), sub(rationalArg(a, 'x2'), rationalArg(a, 'x1')));
   const intercept = sub(rationalArg(a, 'y1'), mul(slope, rationalArg(a, 'x1')));
-  return result(add(mul(slope, rationalArg(a, 'targetX')), intercept), a);
+  const sensorValue = add(mul(slope, rationalArg(a, 'targetX')), intercept);
+  const outputMultiplier = Object.prototype.hasOwnProperty.call(a, 'outputMultiplier') ? rationalArg(a, 'outputMultiplier') : parseRational(1);
+  const outputOffset = Object.prototype.hasOwnProperty.call(a, 'outputOffset') ? rationalArg(a, 'outputOffset') : zero();
+  return result(add(mul(outputMultiplier, sensorValue), outputOffset), a);
 };
 
 const transformedDistanceSquared: MathValidator = (input) => {
@@ -285,7 +298,7 @@ const ratioDifference: MathValidator = (input) => {
   const total = rationalArg(a, 'total');
   const leftParts = rationalArg(a, 'leftParts');
   const rightParts = rationalArg(a, 'rightParts');
-  return result(div(mul(sub(leftParts, rightParts), total), add(leftParts, rightParts)), a);
+  return result(absolute(div(mul(sub(leftParts, rightParts), total), add(leftParts, rightParts))), a);
 };
 
 const circleSectorPiCoefficient: MathValidator = (input) => {
@@ -320,9 +333,9 @@ const piecewiseInverse: MathValidator = (input) => {
   const threshold = rationalArg(a, 'threshold');
   const left = div(sub(target, rationalArg(a, 'leftOffset')), rationalArg(a, 'leftSlope'));
   const right = div(sub(target, rationalArg(a, 'rightOffset')), rationalArg(a, 'rightSlope'));
-  const valid = [left, right].filter((x) =>
+  const valid = unique([left, right].filter((x) =>
     (compareRationals(x, threshold) <= 0 && compareRationals(add(mul(rationalArg(a, 'leftSlope'), x), rationalArg(a, 'leftOffset')), target) === 0)
-    || (compareRationals(x, threshold) > 0 && compareRationals(add(mul(rationalArg(a, 'rightSlope'), x), rationalArg(a, 'rightOffset')), target) === 0));
+    || (compareRationals(x, threshold) > 0 && compareRationals(add(mul(rationalArg(a, 'rightSlope'), x), rationalArg(a, 'rightOffset')), target) === 0)));
   if (valid.length !== 1) throw new RangeError('Exam 12 piecewise equation must have exactly one branch-consistent solution.');
   return result(valid[0]!, a);
 };
@@ -435,7 +448,10 @@ const exponentialEquationTransform: MathValidator = (input) => {
     sub(mul(rationalArg(a, 'baseExponent'), rationalArg(a, 'rightExponentOffset')), rationalArg(a, 'leftExponentOffset')),
     sub(rationalArg(a, 'leftExponentMultiplier'), rationalArg(a, 'baseExponent')),
   );
-  return result(add(mul(rationalArg(a, 'answerQuadraticA'), mul(x, x)), mul(rationalArg(a, 'answerLinearB'), x)), a);
+  const quadratic = mul(rationalArg(a, 'answerQuadraticA'), mul(x, x));
+  const linear = mul(rationalArg(a, 'answerLinearB'), x);
+  const constant = Object.prototype.hasOwnProperty.call(a, 'answerConstant') ? rationalArg(a, 'answerConstant') : zero();
+  return result(add(add(quadratic, linear), constant), a);
 };
 
 const sectorCoefficient: MathValidator = circleSectorPiCoefficient;
@@ -467,7 +483,7 @@ const technicianCost: MathValidator = (input) => {
 const linearMapArea: MathValidator = (input) => {
   const a = record(input);
   const determinant = sub(mul(rationalArg(a, 'm11'), rationalArg(a, 'm22')), mul(rationalArg(a, 'm12'), rationalArg(a, 'm21')));
-  return result(mul(rationalArg(a, 'originalArea'), determinant), a);
+  return result(mul(rationalArg(a, 'originalArea'), absolute(determinant)), a);
 };
 
 export const EXAM_12_MATH_VALIDATORS: Readonly<Record<string, MathValidator>> = Object.freeze({
