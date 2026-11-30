@@ -1,55 +1,6 @@
-import { buildMcQuestion } from '../../builders';
-import type { ChoiceLetter, ReadingWritingMultipleChoiceQuestion } from '../../../domain/types';
+import { buildReadingWritingModule, type ReadingWritingItemDraft } from './readingWritingBuilder';
 
-interface WrongOption {
-  readonly text: string;
-  readonly trap: string;
-  readonly explanation: string;
-}
-
-type ItemDraft = Omit<
-  ReadingWritingMultipleChoiceQuestion,
-  'id' | 'examId' | 'section' | 'module' | 'format' | 'choices' | 'correctAnswer' | 'distractorRationales' | 'source'
-> & {
-  readonly key: ChoiceLetter;
-  readonly answer: string;
-  readonly wrongOptions: readonly [WrongOption, WrongOption, WrongOption];
-};
-
-const SOURCE: ReadingWritingMultipleChoiceQuestion['source'] = Object.freeze({
-  kind: 'original',
-  label: 'Original hypothetical passage written for this exam; people, records, and events are invented.',
-});
-
-function item(index: number, draft: ItemDraft): ReadingWritingMultipleChoiceQuestion {
-  const choices = {} as Record<ChoiceLetter, string>;
-  const distractorRationales: Partial<Record<ChoiceLetter, string>> = {};
-  let wrongIndex = 0;
-  for (const letter of ['A', 'B', 'C', 'D'] as const) {
-    if (letter === draft.key) choices[letter] = draft.answer;
-    else {
-      const wrong = draft.wrongOptions[wrongIndex++]!;
-      choices[letter] = wrong.text;
-      distractorRationales[letter] = `Trap: ${wrong.trap} — ${wrong.explanation}`;
-    }
-  }
-  const { key, answer: _answer, wrongOptions: _wrongOptions, ...content } = draft;
-  const question = buildMcQuestion({
-    ...content,
-    id: `sat13-rw-m1-${String(index).padStart(2, '0')}`,
-    examId: 13,
-    section: 'reading-writing',
-    module: 1,
-    source: SOURCE,
-    choices,
-    correctAnswer: key,
-    distractorRationales,
-  });
-  if (question.section !== 'reading-writing') throw new Error('Exam 13 RW builder returned a non-RW question.');
-  return question;
-}
-
-const MODULE_1_DRAFTS: readonly ItemDraft[] = [
+const MODULE_1_DRAFTS: readonly ReadingWritingItemDraft[] = [
   {
     domain: 'craft-and-structure', subject: 'science', skill: 'word-in-context', difficulty: 'hard', key: 'B',
     passage: 'In a fictional marsh survey, engineer Tavi compared readings from a wind gauge before and after the instrument was sheltered by a low screen. The sheltered readings were less variable, but they also averaged lower. Tavi therefore describes the screen as attenuating gust effects, while cautioning that it may also alter the average the team intends to measure.',
@@ -66,73 +17,73 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
   },
   {
     domain: 'craft-and-structure', subject: 'history-social-studies', skill: 'synthesize-two-texts', difficulty: 'very-hard', key: 'D',
-    passage: 'A fictional historian argues that the 1874 port rule created a new cargo category because the rulebook is the earliest dated official document using the term “bonded return.” A dock clerk’s undated worksheet uses the same phrase beside three entries, but the worksheet was stored in a folder that also contains papers from the 1860s. Its placement suggests an earlier use without dating the worksheet itself.',
+    passage: 'A fictional historian argues that the 1874 port rule created a new cargo category because the official rulebook is the earliest dated record using “bonded return.” A clerk’s worksheet in the Harbor Records Book uses the phrase beside three cargo entries. The book’s cover is stamped 1868, but its pages include slips bearing later treasury marks; the worksheet has no clerk’s initials. The circular names the adopting office but not who proposed the label.',
     stem: 'How does the worksheet most directly affect the historian’s claim?',
-    answer: 'It makes earlier use plausible, but its undated entries cannot establish that the category existed before the 1874 rule.',
+    answer: 'It suggests an earlier trace, but neither its date nor author is established.',
     wrongOptions: [
-      { text: 'It proves the category began in the 1860s because the folder contains papers from that decade.', trap: 'assigning a folder date to every item inside it', explanation: 'the worksheet itself is undated, and neighboring papers do not date its entries.' },
-      { text: 'It confirms that the rulebook coined the term, since the worksheet does not identify its writer.', trap: 'treating missing authorship as proof of first use', explanation: 'the worksheet contains the same phrase, so it complicates a claim that the rulebook coined it.' },
-      { text: 'It disproves the rule’s creation of an official category because a clerk used the phrase in a private worksheet.', trap: 'conflating prior terminology with official status', explanation: 'the worksheet may show earlier terminology but cannot establish an official cargo classification.' },
+      { text: 'It dates the category to the 1860s because one folder page bears an 1868 stamp.', trap: 'assigning a folder date to every item inside it', explanation: 'the worksheet itself is undated, and neighboring papers do not date its entries.' },
+      { text: 'It identifies the rulebook as the term’s source because the worksheet lacks initials.', trap: 'treating missing authorship as proof of first use', explanation: 'the worksheet contains the same phrase, so it complicates a claim that the rulebook coined it.' },
+      { text: 'It makes the private worksheet proof that clerks used the category before officials.', trap: 'conflating prior terminology with official status', explanation: 'the worksheet may show earlier terminology but cannot establish an official cargo classification.' },
     ],
     solution: 'The worksheet is evidence that the phrase may have circulated before the rule, but neither its date nor its official status is established. It therefore weakens a claim of first use while leaving the rule’s role in creating an official category unresolved.',
     strategy: 'Separate evidence about a term’s possible use from evidence about the date and authority of a formal rule.',
-    difficultyEvidence: ['The reader must distinguish the date of a folder’s contents from the date of the undated worksheet.', 'The worksheet bears on terminology, whereas the historian’s claim concerns an official category.', 'The evidence can challenge “earliest use” without disproving the rule’s formal effect.'],
+    difficultyEvidence: ['The reader must separate the book’s cover stamp from the date of the page carrying the phrase.', 'The worksheet may show terminology in use without establishing the category’s official status.', 'The circular identifies an adopting office but leaves the label’s origin unresolved.'],
   },
   {
     domain: 'craft-and-structure', subject: 'humanities', skill: 'function-of-sentence', difficulty: 'hard', key: 'D',
     passage: 'In a fictional essay on museum labels, critic Sena favors short descriptions that leave room for a visitor’s own associations. She acknowledges that a label omitting an object’s original use can frustrate specialists, then argues that a nearby archive card can supply that history without making the first encounter depend on it.',
     stem: 'What is the function of the second sentence in the text?',
-    answer: 'It acknowledges a cost of Sena’s preferred labels and explains how a separate resource can address it.',
+    answer: 'It concedes a drawback of Sena’s labels, then points to a separate resource.',
     wrongOptions: [
-      { text: 'It rejects Sena’s preference by arguing that every label must include a complete history.', trap: 'turning a concession into a reversal', explanation: 'Sena recognizes specialists’ frustration but maintains the short-label approach.' },
-      { text: 'It introduces evidence that visitors consistently ignore archive cards.', trap: 'inventing an observed visitor response', explanation: 'the sentence says a card can provide context; it reports no visitor behavior.' },
-      { text: 'It defines the original use of the objects on display.', trap: 'mistaking a proposed resource for the missing information itself', explanation: 'the archive card is said to supply that information, but the sentence does not state what the uses were.' },
+      { text: 'It rejects Sena’s approach because each short label should also supply a complete history.', trap: 'turning a concession into a reversal', explanation: 'Sena recognizes specialists’ frustration but maintains the short-label approach.' },
+      { text: 'It cites visitor surveys showing archive cards were routinely ignored by first-time visitors.', trap: 'inventing an observed visitor response', explanation: 'the sentence says a card can provide context; it reports no visitor behavior.' },
+      { text: 'It uses the labels to define what each object did before it entered the gallery.', trap: 'mistaking a proposed resource for the missing information itself', explanation: 'the archive card is said to supply that information, but the sentence does not state what the uses were.' },
     ],
     solution: 'The sentence first names a limitation of short labels, then offers an archive card as a way to supply the omitted history separately. Sena’s main preference remains intact.',
     strategy: 'Track the sentence’s concession and its proposed response before deciding whether it supports or reverses the claim.',
     difficultyEvidence: ['The reader must recognize a concession without mistaking it for a change in the critic’s position.', 'The second clause proposes a separate remedy while preserving the first-encounter goal.'],
   },
   {
-    domain: 'craft-and-structure', subject: 'literature', skill: 'layered-inference', difficulty: 'very-hard', key: 'A',
+    domain: 'craft-and-structure', subject: 'literature', skill: 'function-of-sentence', difficulty: 'very-hard', key: 'A',
     passage: 'When Neri found the brass key in her aunt’s sewing tin, she placed it beside the unopened letter rather than trying it in the attic door. Before leaving, she dusted the lock and returned the key to the tin. The next morning she told her cousin that the room was “ready whenever it is,” then asked him to keep the letter dry.',
-    stem: 'Which inference about Neri is best supported by the text?',
-    answer: 'She may be preparing for a future decision about the room while postponing an encounter with what the letter might reveal.',
+    stem: 'What is the function of Neri’s request to keep the letter dry?',
+    answer: 'It distinguishes preparing the room from deciding whether to open the letter.',
     wrongOptions: [
-      { text: 'She has decided that the key cannot open the attic door and intends to discard it.', trap: 'treating her delay as a failed test', explanation: 'Neri never tries the key, and she returns it to the tin rather than discarding it.' },
-      { text: 'She knows the letter contains instructions from her aunt about the room.', trap: 'claiming knowledge the passage withholds', explanation: 'the letter remains unopened, so Neri cannot be shown to know its contents.' },
-      { text: 'She wants her cousin to enter the attic immediately without her.', trap: 'overreading “ready whenever” as an immediate invitation', explanation: '“whenever” leaves the timing open, and Neri has not entered the room herself.' },
+      { text: 'It suggests the unopened letter will tell Neri when she should enter the attic.', trap: 'assigning the unread letter a role in scheduling the entry', explanation: 'the letter remains unopened, and “whenever it is” leaves the timing unresolved.' },
+      { text: 'It implies Neri plans to use the key after her cousin has kept the letter safe.', trap: 'turning a preservation request into a decision to use the key', explanation: 'Neri describes the room as ready but does not say she will try the key.' },
+      { text: 'It implies the letter identifies the key’s owner, even though Neri has not read it.', trap: 'inferring the letter’s contents from the key’s location', explanation: 'the passage places the key and letter together but never says the letter mentions the key.' },
     ],
-    solution: 'Neri prepares the lock and preserves the key, which suggests the room may be approached later. Her choice not to test the key and her care with the still-closed letter imply postponement, not certainty about either object.',
-    strategy: 'Combine the objects’ physical handling with Neri’s qualified wording, while avoiding claims about the unopened letter.',
-    difficultyEvidence: ['The reader must infer intention from several actions rather than from an explicit statement.', 'The wording “whenever it is” signals readiness without fixing a time or decision.', 'The unopened letter constrains what Neri can be said to know.'],
+    solution: 'The request preserves the letter while Neri prepares the lock and describes the room as ready at an unspecified time. It does not reveal what the letter says or establish that she has decided to open it.',
+    strategy: 'Track how the final detail changes the focus of the preceding actions without supplying the letter’s contents.',
+    difficultyEvidence: ['The reader must connect the final request to both the preserved key and the unopened letter.', 'The phrase “ready whenever it is” allows preparation without fixing a time or decision.', 'The last detail limits rather than resolves the reader’s expectations about the letter.'],
   },
   {
     domain: 'craft-and-structure', subject: 'history-social-studies', skill: 'compare-author-claims', difficulty: 'very-hard', key: 'D',
     passage: 'Historian Parel credits a 1902 licensing act with standardizing the names of neighborhood lending societies. Researcher Omari finds the same names on a printer’s proof dated 1899, but the proof is marked “trial” and lists no issuing society. Parel replies that the act may have formalized a vocabulary already circulating in print; Omari agrees only that private labels preceded the law.',
     stem: 'Which statement best describes the historians’ shared and differing views?',
-    answer: 'Both accept that the names appeared before the act, but they differ on whether the act standardized them officially.',
+    answer: 'They agree the names predated the act; its standardizing role remains disputed.',
     wrongOptions: [
-      { text: 'Both agree that the act invented the names, though Omari questions whether societies adopted them.', trap: 'reversing the proof’s date and the scholars’ positions', explanation: 'the proof predates the act, and both historians accept that the labels appeared earlier.' },
-      { text: 'Omari argues that the proof establishes official adoption, while Parel claims the act had no effect.', trap: 'assigning each historian the other’s claim', explanation: 'the proof names no issuing society, and Parel allows that the act formalized the terms.' },
-      { text: 'Parel denies that the labels circulated before 1902, whereas Omari says the act standardized them.', trap: 'overstating disagreement about chronology', explanation: 'Parel accepts that vocabulary may have circulated earlier; Omari limits the earlier evidence to private labels.' },
+      { text: 'Both accept that the act invented the names, but Omari questions their later adoption.', trap: 'reversing the proof’s date and the scholars’ positions', explanation: 'the proof predates the act, and both historians accept that the labels appeared earlier.' },
+      { text: 'Omari says the act proved official adoption; Parel argues that the act changed nothing.', trap: 'assigning each historian the other’s claim', explanation: 'the proof names no issuing society, and Parel allows that the act formalized the terms.' },
+      { text: 'Parel dates circulation after 1902, while Omari credits the act with standardizing names.', trap: 'overstating disagreement about chronology', explanation: 'Parel accepts that vocabulary may have circulated earlier; Omari limits the earlier evidence to private labels.' },
     ],
     solution: 'The trial proof gives both researchers a pre-1902 appearance of the names. Omari treats that as evidence of private labels only, while Parel allows that the act could have standardized the terms formally.',
     strategy: 'Separate the chronology both scholars accept from the different institutional meaning they assign to it.',
     difficultyEvidence: ['The reader must compare two positions and distinguish an early printed label from official adoption.', 'Parel’s reply narrows rather than rejects Omari’s evidence.', 'The answer must preserve both the shared chronology and the disagreement about standardization.'],
   },
   {
-    domain: 'craft-and-structure', subject: 'science', skill: 'quantitative-claims', difficulty: 'very-hard', key: 'C',
-    passage: 'A fictional materials lab tested two coatings on separate batches of 60 and 70 tiles. The first coating left 12 tiles uncracked; the second left 14 uncracked. A draft calls the second coating “more protective,” but the batches also differed in firing temperature, and the report gives no matched-temperature comparison. The larger count alone therefore does not isolate a coating effect.',
-    stem: 'Which revision would make the draft’s claim most consistent with the evidence?',
-    answer: 'The second batch had more uncracked tiles, but the test cannot show that its coating caused the difference.',
+    domain: 'craft-and-structure', subject: 'science', skill: 'function-of-sentence', difficulty: 'very-hard', key: 'C',
+    passage: 'A fictional wetlands guide follows Isha as she maps an eelgrass bed along a seawall. She uses a local chart to relocate the transect on later visits because it marks the wall beside the inlet. A later note records that the wall was rebuilt after a storm in 1932; the guide includes no map of the bed from before that repair.',
+    stem: 'What role does the later note play in the guide’s discussion of the chart?',
+    answer: 'It limits historical claims about the bed while leaving the chart useful for relocating the transect.',
     wrongOptions: [
-      { text: 'The second coating protected a greater share of tiles because 14 is greater than 12.', trap: 'comparing counts without denominators', explanation: 'the batches contain different numbers of tiles, so the counts do not establish which share was greater.' },
-      { text: 'The second coating was less protective because its batch contained ten more tiles.', trap: 'assuming a larger batch proves a lower protection rate', explanation: 'batch size alone does not determine the proportion uncracked or isolate coating performance.' },
-      { text: 'The second coating caused exactly two additional tiles to remain uncracked.', trap: 'treating an unmatched difference as a causal effect', explanation: 'firing temperature also differed, so the two-tile count gap cannot be attributed to coating.' },
+      { text: 'It suggests the chart places the eelgrass bed near the inlet before the wall was rebuilt.', trap: 'assigning the wall’s date to the bed’s earlier position', explanation: 'the guide includes no map of the bed from before the repair.' },
+      { text: 'It dates the bed’s current edge to the wall’s 1932 reconstruction rather than a later visit.', trap: 'turning a landmark’s repair date into the date of a bed boundary', explanation: 'the note gives no evidence that rebuilding the wall caused the bed’s edge.' },
+      { text: 'It shows rebuilding the wall made the chart unreliable for relocating the transect.', trap: 'treating a repair as proof that the landmark no longer works', explanation: 'the guide says Isha uses the chart on later visits, and the note does not say the inlet moved.' },
     ],
-    solution: 'The observed counts are 12 and 14, but the denominators differ and firing temperature is an uncontrolled difference. The draft can report the larger second-batch count, not a coating-specific protective effect.',
-    strategy: 'Check denominators first, then identify whether the experiment controls other variables before accepting a causal claim.',
-    difficultyEvidence: ['The reader must reject a raw-count comparison when the batch sizes differ.', 'The differing firing temperatures prevent attribution of the outcome to coating alone.', 'The best revision preserves the observation while narrowing the causal claim.'],
+    solution: 'The chart is useful for finding the transect now, but the note dates a major change to the seawall and the guide has no earlier map of the bed. The sentence therefore limits what the chart can establish about the bed’s past without undoing its present location value.',
+    strategy: 'Connect the note to the chart’s two possible uses, then distinguish relocating a site from reconstructing its earlier boundary.',
+    difficultyEvidence: ['The reader must track that the chart relocates a present transect beside the wall.', 'The 1932 repair makes the wall’s earlier position uncertain, while no pre-repair bed map is supplied.', 'The note narrows historical inference without negating the chart’s stated use on later visits.'],
   },
   {
     domain: 'craft-and-structure', subject: 'literature', skill: 'rhetorical-purpose', difficulty: 'hard', key: 'B',
@@ -152,11 +103,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'craft-and-structure', subject: 'humanities', skill: 'compare-author-claims', difficulty: 'very-hard', key: 'C',
     passage: 'In an invented debate about rebuilding a plaza, Leno argues that retaining the uneven paving preserves evidence of how residents used the space. Varga agrees that wear records use but favors replacing the stones where water pools, reasoning that access matters more than preserving every trace. Both oppose a full redesign; they differ over when a trace becomes a barrier.',
     stem: 'How would Leno and Varga most likely respond to a proposal to replace only the stones that obstruct wheelchairs?',
-    answer: 'Leno might ask whether the selective repair preserves meaningful wear elsewhere, while Varga would likely support removing the specific barrier.',
+    answer: 'Leno might question wear elsewhere; Varga could support removing the barrier.',
     wrongOptions: [
-      { text: 'Both would reject it because each believes every original stone must remain.', trap: 'ignoring Varga’s stated access priority', explanation: 'Varga favors replacing stones where water pools and prioritizes access over preserving every trace.' },
-      { text: 'Leno would endorse a complete redesign, while Varga would preserve all worn stones.', trap: 'reversing both authors’ stated positions', explanation: 'Leno opposes losing evidence through full redesign, and Varga accepts selective replacement for access.' },
-      { text: 'Varga would oppose it because wheelchair access is unrelated to how residents use the plaza.', trap: 'treating access as unrelated to use', explanation: 'Varga explicitly weighs access against preservation, so an obstructive stone fits her concern.' },
+      { text: 'Both reject the proposal because neither would remove any original stone from the plaza.', trap: 'ignoring Varga’s stated access priority', explanation: 'Varga favors replacing stones where water pools and prioritizes access over preserving every trace.' },
+      { text: 'Leno would endorse a complete redesign, while Varga would preserve every worn stone.', trap: 'reversing both authors’ stated positions', explanation: 'Leno opposes losing evidence through full redesign, and Varga accepts selective replacement for access.' },
+      { text: 'Varga would oppose it, treating wheelchair access as unrelated to residents’ daily uses.', trap: 'treating access as unrelated to use', explanation: 'Varga explicitly weighs access against preservation, so an obstructive stone fits her concern.' },
     ],
     solution: 'The proposal is selective rather than a full redesign. Leno’s concern is preserving evidence in the paving, so she might examine whether useful traces remain; Varga’s stated priority supports removing a particular access barrier.',
     strategy: 'Apply each author’s stated priority to the proposal’s scope rather than assuming either accepts all or no replacement.',
@@ -164,27 +115,27 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
   },
   {
     domain: 'information-and-ideas', subject: 'science', skill: 'interpret-results', difficulty: 'very-hard', key: 'C',
-    passage: 'In a fictional greenhouse, researchers placed 24 seedlings under blue filters and 24 under clear filters. After ten days, the blue-filter group averaged 2.1 new leaves and the clear-filter group 2.8. The team rotated trays daily, but the blue filters also reduced total light. Because wavelength and brightness changed together, the results do not identify which change explains the difference.',
+    passage: 'In a fictional greenhouse, researchers placed 24 seedlings under blue filters and 24 under clear filters. After ten days, the blue-filter group averaged 2.1 new leaves and the clear-filter group 2.8. The team rotated trays daily. Each blue filter also reduced the light reaching its tray compared with the clear filter.',
     stem: 'Which conclusion is best supported by the experiment?',
-    answer: 'Seedlings under the blue filters produced fewer new leaves on average, but the experiment cannot isolate wavelength from brightness.',
+    answer: 'The blue-filter group averaged fewer leaves, but brightness and wavelength changed together.',
     wrongOptions: [
-      { text: 'Blue wavelengths prevent leaf growth in seedlings regardless of light intensity.', trap: 'generalizing beyond the tested conditions', explanation: 'the study tested one filter setup and did not vary wavelength independently of brightness.' },
-      { text: 'Clear light caused exactly 0.7 more leaves on every seedling.', trap: 'turning a group-average difference into an individual result', explanation: '2.8 and 2.1 are group averages, not identical outcomes for every plant.' },
-      { text: 'Rotating the trays eliminated every difference between the two lighting treatments.', trap: 'confusing a control procedure with equal outcomes', explanation: 'tray rotation addresses position, but the reported averages remain different and brightness still differs.' },
+      { text: 'Blue wavelengths reduced leaf growth because daily rotation balanced both light level and tray position.', trap: 'treating tray rotation as control of light intensity', explanation: 'rotation addresses position, but the blue filters also reduced the light reaching their trays.' },
+      { text: 'Blue-filter seedlings each produced 0.7 fewer leaves, matching the reported group-average gap.', trap: 'turning a group average into the result for every seedling', explanation: 'the 0.7 difference is between averages, not a measured difference for each plant.' },
+      { text: 'The blue-filter setup yielded fewer leaves on average; rotation removed any role for light intensity.', trap: 'treating a position control as isolation of wavelength', explanation: 'rotation does not remove the brightness difference that accompanied the blue filters.' },
     ],
-    solution: 'The clear-filter group averaged 0.7 more new leaves. Tray rotation reduces a position concern, but because the blue filters also reduce brightness, wavelength alone cannot be identified as the cause.',
-    strategy: 'State the measured group difference, then identify which variables the design changed together.',
-    difficultyEvidence: ['The reader must distinguish group averages from outcomes for each individual seedling.', 'The tray rotation controls position but does not separate wavelength from brightness.', 'The result supports a comparison of setups, not a general rule about blue wavelengths.'],
+    solution: 'The blue-filter group averaged 2.1 leaves and the clear-filter group 2.8, but each blue filter also reduced brightness. Rotation helps address tray position; it does not separate the wavelength and intensity changes.',
+    strategy: 'Compare the group-level result with the controls, then identify which treatment features still vary together.',
+    difficultyEvidence: ['The reader must distinguish a group-average difference from an outcome for every seedling.', 'Daily tray rotation addresses position but does not make the two groups equally bright.', 'The supported comparison is between filter setups, not wavelength as an isolated cause.'],
   },
   {
     domain: 'information-and-ideas', subject: 'history-social-studies', skill: 'scope-of-evidence', difficulty: 'hard', key: 'A',
     passage: 'A fictional town archive preserves 83 signatures on a petition asking the council to keep the evening ferry. The archive’s index describes the petition as a “community objection,” but no passenger counts or meeting minutes survive for that month. Several signatures repeat surnames found in the ferry operator’s payroll, although the records do not show whether those signers also lived nearby.',
     stem: 'Which claim is best supported by the archival evidence?',
-    answer: 'The preserved petition records 83 signatures asking the council to retain the evening ferry.',
+    answer: 'The petition records 83 signatures seeking continued evening ferry service.',
     wrongOptions: [
-      { text: 'Most residents opposed the council’s plan to end evening service.', trap: 'generalizing petition signers to the whole population', explanation: 'the archive gives no denominator or evidence that the signers represented most residents.' },
-      { text: 'The ferry operator required employees to sign the petition.', trap: 'inferring coercion from overlapping surnames', explanation: 'shared surnames do not establish employment relationships or pressure to sign.' },
-      { text: 'Passenger demand for evening service was high throughout the month.', trap: 'substituting an advocacy document for usage data', explanation: 'the petition records opposition, but no passenger counts survive.' },
+      { text: 'Most residents opposed ending the council’s evening ferry service throughout that month.', trap: 'generalizing petition signers to the whole population', explanation: 'the archive gives no denominator or evidence that the signers represented most residents.' },
+      { text: 'The ferry operator required each employee to add a signature to the petition.', trap: 'inferring coercion from overlapping surnames', explanation: 'shared surnames do not establish employment relationships or pressure to sign.' },
+      { text: 'Passenger demand remained high on every day of the month, including weekends.', trap: 'substituting an advocacy document for usage data', explanation: 'the petition records opposition, but no passenger counts survive.' },
     ],
     solution: 'The petition directly records 83 signatures and asks to retain the ferry. Without passenger counts, residential data, or evidence about who signed under pressure, broader claims are unsupported.',
     strategy: 'Prefer the fact the surviving document directly records over claims about representativeness, motive, or usage.',
@@ -194,11 +145,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'information-and-ideas', subject: 'literature', skill: 'character-inference', difficulty: 'hard', key: 'A',
     passage: 'In a fictional story, Iven asks the baker each morning whether the blue window is still painted blue, though he can see it from the queue. The baker answers with a different detail each day: yesterday it was newly washed, today it is cracked at one corner. Iven writes each answer on the back of his bus ticket and never asks who owns the shop.',
     stem: 'The details in the passage most strongly suggest that Iven',
-    answer: 'is using a recurring question to collect changes he may not want to ask about directly.',
+    answer: 'He uses the question to learn changes without asking directly.',
     wrongOptions: [
-      { text: 'cannot see the shop window from where he waits.', trap: 'ignoring the stated visibility', explanation: 'the passage explicitly says Iven can see the window from the queue.' },
-      { text: 'is trying to persuade the baker to repaint the window blue.', trap: 'turning observation into a request', explanation: 'he asks whether the color remains but never requests a repaint.' },
-      { text: 'has already identified the shop’s owner and is recording the owner’s schedule.', trap: 'inventing the subject of the notes', explanation: 'Iven never asks who owns the shop, and his tickets record window details.' },
+      { text: 'He cannot see the shop window from where he waits each day.', trap: 'ignoring the stated visibility', explanation: 'the passage explicitly says Iven can see the window from the queue.' },
+      { text: 'He is trying to persuade the baker to repaint the window blue.', trap: 'turning observation into a request', explanation: 'he asks whether the color remains but never requests a repaint.' },
+      { text: 'He has identified the owner and is now recording the owner’s work schedule.', trap: 'inventing the subject of the notes', explanation: 'Iven never asks who owns the shop, and his tickets record window details.' },
     ],
     solution: 'Because Iven can see the color, the repeated question serves another purpose. His notes preserve small changes while his avoidance of ownership suggests he is interested in the shop’s history without asking directly about it.',
     strategy: 'Compare what Iven can already observe with what he chooses to ask and record.',
@@ -208,11 +159,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'information-and-ideas', subject: 'humanities', skill: 'central-idea', difficulty: 'hard', key: 'C',
     passage: 'A fictional sound artist maps a neighborhood using recordings rather than street names. Her first map marks the bakery by its oven fan and the bridge by a low metal hum; a later version adds the hours when each sound is audible. She says the map is not more accurate than a conventional one but answers a different question: how a place announces itself to someone moving through it.',
     stem: 'Which statement best expresses the central idea of the text?',
-    answer: 'The artist’s sound map offers a distinct way to experience a neighborhood rather than a more accurate substitute for a street map.',
+    answer: 'It offers another experience of the neighborhood, not a substitute map.',
     wrongOptions: [
-      { text: 'A sound map can replace street maps because sounds remain constant throughout the day.', trap: 'claiming equivalence and stability the passage denies', explanation: 'the artist calls the maps different in purpose and adds hours because sounds vary in availability.' },
-      { text: 'Conventional maps are unreliable because they omit businesses and bridges.', trap: 'treating omitted sounds as missing geographic facts', explanation: 'the text does not criticize the location accuracy of conventional maps.' },
-      { text: 'The artist records sounds mainly to measure how noisy the neighborhood is.', trap: 'mistaking a sensory map for a noise study', explanation: 'the map records identifying sounds and their hours, not decibel levels or noise totals.' },
+      { text: 'It can replace street maps because recorded neighborhood sounds remain stable throughout the day.', trap: 'claiming equivalence and stability the passage denies', explanation: 'the artist calls the maps different in purpose and adds hours because sounds vary in availability.' },
+      { text: 'Street maps fail because they omit businesses, bridges, and the sounds that connect them.', trap: 'treating omitted sounds as missing geographic facts', explanation: 'the text does not criticize the location accuracy of conventional maps.' },
+      { text: 'The artist records sounds to measure which locations are loudest across the neighborhood.', trap: 'mistaking a sensory map for a noise study', explanation: 'the map records identifying sounds and their hours, not decibel levels or noise totals.' },
     ],
     solution: 'The artist explicitly says her map is not more accurate than a conventional one; it answers a different question about how a place is perceived through sound.',
     strategy: 'Use the artist’s stated contrast between accuracy and purpose to distinguish the central idea from narrower details.',
@@ -222,11 +173,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'information-and-ideas', subject: 'science', skill: 'causal-limitation', difficulty: 'very-hard', key: 'C',
     passage: 'A fictional field team compared two ponds after installing mesh covers over one pond to reduce leaf fall. Over six weeks, the covered pond had lower surface acidity on four of six sampling days, while both ponds received different amounts of runoff after storms. The team had chosen the covered pond because it was easier to reach, so it was not randomly assigned.',
     stem: 'Which interpretation of the findings is most defensible?',
-    answer: 'The covered pond had lower acidity on most sampling days, but the comparison cannot establish that the mesh caused the difference.',
+    answer: 'The covered pond was less acidic most days, but selection and runoff confound causation.',
     wrongOptions: [
-      { text: 'The mesh reduced acidity on every day when runoff reached either pond.', trap: 'inventing a day-by-day pattern and a mechanism', explanation: 'the passage reports four of six days and does not match the ponds’ runoff amounts.' },
-      { text: 'The ponds had identical acidity because both received storm runoff.', trap: 'treating a shared event as equal exposure', explanation: 'the runoff amounts differed, and the reported acidity was lower in one pond on four days.' },
-      { text: 'The mesh had no effect because the covered pond was not randomly selected.', trap: 'treating a design limitation as proof of no effect', explanation: 'nonrandom selection limits causal inference but does not demonstrate that the mesh had no effect.' },
+      { text: 'The mesh reduced acidity on every day storm runoff reached either pond in the study.', trap: 'inventing a day-by-day pattern and a mechanism', explanation: 'the passage reports four of six days and does not match the ponds’ runoff amounts.' },
+      { text: 'Both ponds had identical acidity on every sampling day because each received storm runoff.', trap: 'treating a shared event as equal exposure', explanation: 'the runoff amounts differed, and the reported acidity was lower in one pond on four days.' },
+      { text: 'The mesh had no effect because the covered pond was not selected at random.', trap: 'treating a design limitation as proof of no effect', explanation: 'nonrandom selection limits causal inference but does not demonstrate that the mesh had no effect.' },
     ],
     solution: 'The direct result is lower surface acidity in the covered pond on four of six days. Nonrandom selection and unequal runoff prevent isolating the mesh’s effect, but they do not erase the observed comparison.',
     strategy: 'Report the outcome as measured, then weigh selection and exposure differences before making a causal claim.',
@@ -236,11 +187,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'information-and-ideas', subject: 'history-social-studies', skill: 'chronology-and-evidence', difficulty: 'hard', key: 'B',
     passage: 'In an invented municipal archive, a 1911 ledger lists 46 households that paid a “street-lamp assessment.” A separate council notice from that year says the assessment applied only to blocks where lamps had been installed by March. The ledger does not list exempt blocks, and the notice gives no count of households in the covered blocks.',
     stem: 'What can be concluded from the ledger and notice?',
-    answer: 'The 46 entries identify households assessed under the stated rule, but they do not reveal the share of all households on lit blocks that paid.',
+    answer: 'The ledger counts assessed payers, not all households eligible on lit blocks.',
     wrongOptions: [
-      { text: 'Exactly 46 households lived in blocks with lamps by March.', trap: 'equating assessed households with all eligible households', explanation: 'the notice defines where the assessment applied, but the ledger does not enumerate every household there.' },
-      { text: 'Every household on a lit block paid the assessment.', trap: 'inferring complete collection from a payment ledger', explanation: 'the record does not say that it includes every liable household or report nonpayment.' },
-      { text: 'Most of the town’s households had lamps installed by March.', trap: 'generalizing from an unbounded count', explanation: 'the archive gives neither the total number of households nor the number on eligible blocks.' },
+      { text: 'Exactly 46 households lived on lit blocks by March, according to a complete town count.', trap: 'equating assessed households with all eligible households', explanation: 'the notice defines where the assessment applied, but the ledger does not enumerate every household there.' },
+      { text: 'Every household on a lit block paid the assessment before the March deadline.', trap: 'inferring complete collection from a payment ledger', explanation: 'the record does not say that it includes every liable household or report nonpayment.' },
+      { text: 'Most town households had lamps installed by the end of March.', trap: 'generalizing from an unbounded count', explanation: 'the archive gives neither the total number of households nor the number on eligible blocks.' },
     ],
     solution: 'The ledger records 46 payers and the notice states which blocks were liable. Neither source provides the number of eligible households or exempt blocks, so a payment rate or townwide share cannot be calculated.',
     strategy: 'Identify the record’s denominator before interpreting a count as complete or representative.',
@@ -250,11 +201,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'information-and-ideas', subject: 'literature', skill: 'layered-inference', difficulty: 'very-hard', key: 'B',
     passage: 'In a fictional story, Leva mails her brother a blank postcard every winter. This year she writes the station name where their father once waited, then crosses it out before posting the card. Her brother replies with a drawing of the station clock, its hands pointing to no numbers. Leva pins the drawing beside the calendar but does not mark a date.',
     stem: 'Which inference best accounts for both siblings’ choices?',
-    answer: 'They appear to acknowledge a shared memory while avoiding a definite statement about when or whether to revisit it.',
+    answer: 'They share a memory, but leave any future visit undecided.',
     wrongOptions: [
-      { text: 'They have agreed to meet at the station at the exact time shown on the drawing.', trap: 'treating an unreadable clock as a scheduled time', explanation: 'the hands point to no numbers, and Leva leaves the calendar unmarked.' },
-      { text: 'Leva regrets sending the postcard because her brother failed to understand it.', trap: 'inventing disappointment and misunderstanding', explanation: 'the brother replies with a related image, and the passage gives no judgment of his response.' },
-      { text: 'The siblings have forgotten which station their father used.', trap: 'reading omission as lack of memory', explanation: 'Leva writes the station name before crossing it out, and the brother depicts its clock.' },
+      { text: 'They agree to meet at the station at the specific time marked on the drawing.', trap: 'treating an unreadable clock as a scheduled time', explanation: 'the hands point to no numbers, and Leva leaves the calendar unmarked.' },
+      { text: 'Leva regrets the postcard because her brother misread its reference to their father.', trap: 'inventing disappointment and misunderstanding', explanation: 'the brother replies with a related image, and the passage gives no judgment of his response.' },
+      { text: 'The siblings cannot identify which station their father used while he was traveling.', trap: 'reading omission as lack of memory', explanation: 'Leva writes the station name before crossing it out, and the brother depicts its clock.' },
     ],
     solution: 'Both siblings refer to the station connected with their father, but neither fixes a time: Leva removes the name and date, while the brother’s clock has no readable numbers. Their exchange suggests recognition without a definite plan.',
     strategy: 'Read the crossed-out name, ambiguous clock, and unmarked calendar together instead of treating any one as a literal schedule.',
@@ -264,7 +215,7 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'expression-of-ideas', subject: 'history-social-studies', skill: 'notes-synthesis', difficulty: 'very-hard', key: 'A',
     passage: 'A student is writing about the fictional Marrow Street night market. The student’s notes say that vendors began sharing a covered courtyard in 1988; a 1996 council survey found that late-shift workers used the market after nearby shops closed; and a 2004 lighting grant extended operating hours. The student wants to show how a shared space became useful to a broader group over time.',
     stem: 'Which choice best uses the notes to achieve the student’s goal?',
-    answer: 'What began in 1988 as vendors’ shared courtyard later served late-shift workers, and a 2004 lighting grant helped the market stay open longer.',
+    answer: 'Vendors shared the courtyard by 1988; later workers used the market, and a 2004 grant extended hours.',
     wrongOptions: [
       { text: 'The council surveyed Marrow Street in 1996, while vendors began sharing a courtyard in 1988 and received a lighting grant in 2004.', trap: 'listing dates without showing the change in use', explanation: 'the sentence reports events but does not connect the market’s original purpose with its later users.' },
       { text: 'Late-shift workers used Marrow Street after nearby shops closed, so the market must have been founded for them in 1988.', trap: 'projecting later use backward as original intent', explanation: 'the notes identify vendors as the early users and provide no evidence about their original purpose.' },
@@ -276,37 +227,37 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
   },
   {
     domain: 'expression-of-ideas', subject: 'humanities', skill: 'logical-transition', difficulty: 'hard', key: 'B',
-    passage: 'A fictional design team tested two versions of a public notice. The version with a large map drew more questions about location; the version with larger type drew fewer requests for staff assistance. The team’s report wants to explain why it kept both features, even though the tests measured different kinds of response.',
+    passage: 'A fictional design team tested a large-map notice and a plain-text notice with 100 visitors each. Eighty-four readers of the map version marked the service location correctly, compared with 61 readers of the plain-text version. In a separate session, the larger-type notice drew fewer requests for staff assistance than the standard-type notice.',
     stem: 'Which transition best completes the report’s reasoning? “The map clarified where the service operated; _____, larger type made its instructions easier to use.”',
-    answer: 'in addition',
+    answer: 'also',
     wrongOptions: [
-      { text: 'therefore', trap: 'asserting a causal sequence between separate outcomes', explanation: 'the tests measured different responses, so the type result does not follow from the map result.' },
-      { text: 'instead', trap: 'presenting the features as substitutes', explanation: 'the report says the team kept both features, not that it chose one instead of the other.' },
-      { text: 'nevertheless', trap: 'implying a contradiction where the ideas are compatible', explanation: 'clarifying location and improving readability can both support the notice.' },
+      { text: 'as a result', trap: 'asserting a causal sequence between separate outcomes', explanation: 'the tests measured different responses, so the type result does not follow from the map result.' },
+      { text: 'in its place', trap: 'presenting the features as substitutes', explanation: 'the report says the team kept both features, not that it chose one instead of the other.' },
+      { text: 'even so', trap: 'implying a contradiction where the ideas are compatible', explanation: 'clarifying location and improving readability can both support the notice.' },
     ],
-    solution: 'The two clauses describe complementary results from distinct design features. “In addition” adds the type result without claiming causation, substitution, or conflict.',
+    solution: 'The two clauses describe complementary results from distinct design features. “Also” adds the type result without claiming causation, substitution, or conflict.',
     strategy: 'Compare the logical relation between the clauses before choosing a transition.',
     difficultyEvidence: ['The reader must distinguish simultaneous complementary effects from causation.', 'The transition must preserve that both features remain in the design.'],
   },
   {
     domain: 'expression-of-ideas', subject: 'science', skill: 'sentence-placement', difficulty: 'very-hard', key: 'D',
-    passage: 'A fictional team measured the temperature inside three instrument cases during a desert trial. Cases with reflective covers warmed more slowly in direct sun, but all three reached similar temperatures when stored indoors. The team reports the field result first and then needs a sentence that clarifies why the indoor comparison matters without claiming that the covers changed the instruments themselves.',
+    passage: 'A fictional team measured the temperature inside instrument cases during a desert trial. In direct sun, reflective-cover cases warmed 0.6 degrees per hour more slowly than uncovered cases. In a matched indoor trial, covered and uncovered cases each warmed 0.3 degrees per hour. The team compared temperature changes across the same forty-minute interval.',
     stem: 'Which sentence best follows the second sentence?',
-    answer: 'Because indoor storage removed direct sunlight, that comparison suggests the cover’s advantage depended on exposure rather than on a constant difference among the cases.',
+    answer: 'The cover slowed warming only in direct sun; indoor rates matched.',
     wrongOptions: [
-      { text: 'The instruments therefore recorded more accurate measurements whenever they were used outdoors.', trap: 'claiming an unmeasured outcome', explanation: 'the team measured case temperatures, not instrument accuracy or measurement results.' },
-      { text: 'The indoor result proves that reflective covers have no effect in any climate.', trap: 'generalizing one storage comparison to every climate', explanation: 'the test compares these cases indoors and in a desert trial, not all climates.' },
-      { text: 'The cases were made by three different manufacturers, which explains their similar indoor temperatures.', trap: 'inventing a cause absent from the passage', explanation: 'the text gives no manufacturer information, and similarity alone does not identify its cause.' },
+      { text: 'The instruments recorded more accurate measurements whenever reflective covers shielded them from direct sunlight.', trap: 'claiming an unmeasured outcome', explanation: 'the team measured case temperatures, not instrument accuracy or measurement results.' },
+      { text: 'The equal indoor rates prove reflective covers have no effect in any climate or exposure.', trap: 'generalizing one storage comparison to every climate', explanation: 'the test compares these cases indoors and in a desert trial, not all climates.' },
+      { text: 'Different manufacturers explain why the three cases had matching indoor warming rates across the measured interval.', trap: 'inventing a cause absent from the passage', explanation: 'the text gives no manufacturer information, and similarity alone does not identify its cause.' },
     ],
-    solution: 'The indoor condition removes the direct-sun exposure that distinguished the outdoor comparison. The sentence uses that contrast to interpret the cover’s context-dependent advantage without making claims about accuracy or other climates.',
+    solution: 'The direct-sun rates differ, while the matched indoor rates are equal. This supports a contrast tied to exposure in these trials, without establishing that the cover changes the instruments themselves or works the same way in every climate.',
     strategy: 'Choose a sentence that explains the role of the comparison while staying within the measured outcome.',
-    difficultyEvidence: ['The reader must connect indoor storage to the absence of direct sunlight.', 'The comparison supports an exposure-dependent interpretation but cannot establish universal performance.', 'Temperature data do not establish instrument accuracy.'],
+    difficultyEvidence: ['The reader must compare rates rather than final temperatures across the two exposure conditions.', 'The matched indoor trial separates a fixed case difference from the direct-sun result.', 'The conclusion is limited to the tested conditions and cannot establish instrument accuracy or universal performance.'],
   },
   {
     domain: 'expression-of-ideas', subject: 'literature', skill: 'precise-conclusion', difficulty: 'hard', key: 'D',
     passage: 'In an invented novel, the narrator first describes a town clock as the source of every resident’s schedule. Later, she notes that the clock has been stopped for weeks, yet shopkeepers still open before the first bus and children still gather at the square after school. The final paragraph should reconcile the clock’s symbolic importance with the routines that continue without it.',
     stem: 'Which sentence best concludes the paragraph?',
-    answer: 'The stopped clock remains a shared emblem of the town, even as its daily rhythms prove to depend on more than its hands.',
+    answer: 'The clock remains symbolic; daily routines now rely on more than its hands.',
     wrongOptions: [
       { text: 'The town therefore had no common schedule before the clock was repaired.', trap: 'adding an unsupported repair and reversing the evidence', explanation: 'the passage says the clock remains stopped while routines continue.' },
       { text: 'The clock’s hands must still have been moving too slowly for anyone to notice.', trap: 'inventing a mechanical explanation', explanation: 'the text explicitly says the clock has been stopped for weeks.' },
@@ -320,11 +271,11 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'expression-of-ideas', subject: 'humanities', skill: 'notes-synthesis', difficulty: 'very-hard', key: 'A',
     passage: 'A student is preparing a comparison of two fictional reading rooms. Notes say that the North Room places desks beside windows and has fewer movable lamps; the East Room uses central tables and offers one lamp per reader; in a small survey, readers in both rooms reported similar satisfaction, but East Room readers more often moved their chairs. The student wants to compare how layout shaped behavior without claiming one room was preferred.',
     stem: 'Which choice best achieves the student’s purpose?',
-    answer: 'Although readers in both rooms reported similar satisfaction, the East Room’s central tables and individual lamps coincided with more frequent chair-moving.',
+    answer: 'Similar satisfaction accompanied more chair-moving in the East Room, which had central tables and individual lamps.',
     wrongOptions: [
-      { text: 'Readers preferred the East Room because its central tables caused them to move their chairs more often.', trap: 'equating movement with preference and asserting causation', explanation: 'the survey reports similar satisfaction and does not establish why readers moved chairs.' },
+      { text: 'Readers preferred the East Room because its central tables caused them to move chairs more often.', trap: 'equating movement with preference and asserting causation', explanation: 'the survey reports similar satisfaction and does not establish why readers moved chairs.' },
       { text: 'The North Room had windows beside its desks, whereas the East Room had central tables and more lamps.', trap: 'listing design features without addressing behavior or satisfaction', explanation: 'the sentence omits the survey results that frame the comparison.' },
-      { text: 'Both rooms received identical survey results, so their layouts affected readers in the same way.', trap: 'treating one shared rating as identical behavior', explanation: 'satisfaction was similar, but chair-moving differed between rooms.' },
+      { text: 'Both rooms received identical survey results, so their different layouts affected readers in the same way.', trap: 'treating one shared rating as identical behavior', explanation: 'satisfaction was similar, but chair-moving differed between rooms.' },
     ],
     solution: 'The sentence combines the comparable satisfaction result with the behavioral difference and links that difference to the observed layout without calling it a cause or preference.',
     strategy: 'Preserve both the similarity in reported satisfaction and the difference in observed behavior.',
@@ -334,18 +285,18 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     domain: 'expression-of-ideas', subject: 'history-social-studies', skill: 'notes-synthesis', difficulty: 'hard', key: 'A',
     passage: 'A student is writing about the fictional East Gate wall. Notes say that artisans painted it in 1932; a 1948 workers’ petition asked the city to preserve the painted names of their trades; and a later restoration kept the names but changed the wall’s border pattern. The student wants to explain how the wall functioned both as a record of labor and as an object that continued to be redesigned.',
     stem: 'Which choice best develops the student’s point?',
-    answer: 'The preserved trade names kept the wall’s labor record visible, while the revised border shows that preservation did not prevent later redesign.',
+    answer: 'The names kept labor visible; a later border redesign altered the wall.',
     wrongOptions: [
-      { text: 'The 1948 petition created the painted names, and the restoration removed them to modernize the wall.', trap: 'reversing the chronology and restoration outcome', explanation: 'artisans painted the wall in 1932, and the later restoration kept the names.' },
-      { text: 'The border pattern was the only part of the wall that workers valued.', trap: 'substituting the border for the named trades', explanation: 'the petition specifically requested preservation of the painted trade names.' },
-      { text: 'Because the city changed the border, the wall stopped recording labor after restoration.', trap: 'treating any redesign as total erasure', explanation: 'the restoration retained the names that recorded trades.' },
+      { text: 'The 1948 petition created the painted names, and restoration later removed them to modernize the wall.', trap: 'reversing the chronology and restoration outcome', explanation: 'artisans painted the wall in 1932, and the later restoration kept the names.' },
+      { text: 'The border pattern mattered more than the names to every worker who used the wall.', trap: 'substituting the border for the named trades', explanation: 'the petition specifically requested preservation of the painted trade names.' },
+      { text: 'The city’s border revision ended the wall as a public record of labor after restoration.', trap: 'treating any redesign as total erasure', explanation: 'the restoration retained the names that recorded trades.' },
     ],
     solution: 'The trade names remain as a record of work, while the new border shows that the wall could still change. The sentence brings together both functions without reversing the restoration details.',
     strategy: 'Select a sentence that accounts for both the retained feature and the altered feature.',
     difficultyEvidence: ['The reader must distinguish the preserved names from the changed border.', 'The sentence must show continuity and change rather than treating them as mutually exclusive.'],
   },
   {
-    domain: 'standard-english-conventions', subject: 'history-social-studies', skill: 'punctuation-with-coordinating-conjunctions', difficulty: 'very-hard', key: 'C',
+    domain: 'standard-english-conventions', subject: 'history-social-studies', skill: 'punctuation-with-coordinating-conjunctions', difficulty: 'hard', key: 'C',
     passage: 'At a fictional archive review, clerk Siva records the date on which a map revision entered the catalog. The committee’s minutes preserve the reviewers’ names but do not say who authorized the revision. The sentence should contrast the dated record with the missing authorization.',
     stem: 'Which choice completes the sentence in accordance with Standard English? “The clerk recorded the revision date _____”',
     answer: ', but the minutes omit who authorized it.',
@@ -359,18 +310,18 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     difficultyEvidence: ['The reader must recognize two independent clauses joined by a contrastive coordinating conjunction.', 'The semicolon and colon distractors each create an incorrect double boundary before “but.”', 'The date is recorded, while authorization remains absent; the contrast must remain explicit.'],
   },
   {
-    domain: 'standard-english-conventions', subject: 'science', skill: 'subject-verb-agreement', difficulty: 'very-hard', key: 'C',
-    passage: 'A fictional ecology report describes a sensor network that logged rainfall and soil moisture at four sites. The network, along with two hand-held gauges, _____ records from the same storm, but only the sensors operated overnight. The report needs a verb that agrees with the grammatical subject rather than the nearer plural noun.',
-    stem: 'Which choice completes the sentence in accordance with Standard English?',
-    answer: 'provides',
+    domain: 'standard-english-conventions', subject: 'science', skill: 'subject-verb-agreement', difficulty: 'hard', key: 'C',
+    passage: 'A fictional ecology report describes a sensor network and several hand-held gauges used at four sites. The methods section compares rainfall records collected during the same storm; a later table lists each sensor’s timestamp separately. Only the fixed network operated overnight at every site.',
+    stem: 'Which choice completes the sentence in accordance with Standard English? “Neither the network of shoreline probes nor the hand-held gauges _____ records at the inlet, and each device in the array _____ its own timestamp.”',
+    answer: 'provide … stores',
     wrongOptions: [
-      { text: 'provide', trap: 'matching the verb to the nearer plural phrase', explanation: '“along with two hand-held gauges” is an interrupting phrase; the singular subject is “network.”' },
-      { text: 'have provided', trap: 'using plural agreement and an unsupported perfect tense', explanation: 'the singular network requires “has” if using the perfect, and the sentence states a general report fact.' },
-      { text: 'are providing', trap: 'treating a singular subject as plural and adding ongoing aspect', explanation: 'the subject is the singular network, and the report describes its function rather than an action in progress.' },
+      { text: 'provides … stores', trap: 'matching “neither … nor” to the first subject', explanation: 'in this construction the verb agrees with the nearer subject “gauges,” which is plural.' },
+      { text: 'provide … store', trap: 'matching “each” to a plural noun', explanation: '“each device” is singular and takes “stores,” even though “array” describes a group.' },
+      { text: 'provides … store', trap: 'matching both verbs to the wrong nearby nouns', explanation: '“gauges” is plural for the first verb, while “each device” is singular for the second.' },
     ],
-    solution: 'The subject is “network.” The phrase “along with two hand-held gauges” adds information but does not change the subject’s singular number, so “provides” is correct.',
-    strategy: 'Remove an interrupting phrase and match the verb to the core subject.',
-    difficultyEvidence: ['The reader must identify the singular head noun before the intervening phrase.', 'The added gauges are not part of a compound subject and do not control agreement.'],
+    solution: 'With “neither … nor,” the verb agrees with the nearer subject, plural “gauges,” so “provide” is correct. In the second clause, “each device” is singular and takes “stores.”',
+    strategy: 'Resolve the nearer subject in the “neither … nor” pair, then identify the head of the second clause.',
+    difficultyEvidence: ['The reader must apply the nearest-subject rule in a “neither … nor” construction.', 'The second clause contains the singular determiner “each” before a collective phrase.', 'Both verbs must agree with different grammatical subjects in one sentence.'],
   },
   {
     domain: 'standard-english-conventions', subject: 'humanities', skill: 'parallel-structure', difficulty: 'hard', key: 'B',
@@ -401,18 +352,18 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
     difficultyEvidence: ['The reader must identify the pronoun’s role inside a compound object.', 'The full compound can obscure the preposition’s case requirement.'],
   },
   {
-    domain: 'standard-english-conventions', subject: 'literature', skill: 'modifier-placement', difficulty: 'very-hard', key: 'D',
-    passage: 'The fictional novelist Ilya drafted a chapter while traveling on a night train. Her editor wants to preserve the sentence’s opening modifier while making clear who performed the action. The sentence begins, “Revising the final scene before dawn, _____,” and the correct completion must attach the revision to the person who was actually doing it.',
-    stem: 'Which choice completes the sentence in accordance with Standard English?',
-    answer: 'Ilya noticed that the station lights had turned pale.',
+    domain: 'standard-english-conventions', subject: 'literature', skill: 'modifier-placement', difficulty: 'hard', key: 'D',
+    passage: 'Ilya drafted the novel’s last scene aboard a night train. Her editor was waiting at the station, while pale lights flickered past the moving carriage and the draft remained open on Ilya’s knees. At dawn, the train slowed.',
+    stem: 'Which choice completes the sentence in accordance with Standard English? “Revising the final scene and watching the station lights pass, _____.”',
+    answer: 'Ilya noticed the editor waiting on the platform.',
     wrongOptions: [
-      { text: 'the station lights appeared pale to Ilya.', trap: 'leaving the opening modifier without a human doer', explanation: 'the station lights cannot revise a scene, so the modifier dangles from the grammatical subject.' },
-      { text: 'the final scene seemed almost finished.', trap: 'attaching the modifier to the thing being revised', explanation: 'the scene is the object of revision, not the person performing it.' },
-      { text: 'a pale station came into view outside the window.', trap: 'attaching the modifier to a place rather than the reviser', explanation: 'the station is not the agent who revised the scene.' },
+      { text: 'the editor noticed Ilya waiting on the platform.', trap: 'attaching both modifiers to a different person', explanation: 'the editor is waiting at the station, but the passage says Ilya is revising the scene on the train.' },
+      { text: 'the station lights passed over the open draft on Ilya’s knees.', trap: 'attaching the modifiers to an inanimate subject', explanation: 'the lights cannot revise the scene, even though they can pass the carriage.' },
+      { text: 'the final scene seemed nearly finished to Ilya.', trap: 'making the modified object the grammatical subject', explanation: 'the scene is being revised and cannot also perform the actions in the opening phrase.' },
     ],
-    solution: 'The opening participial phrase describes the person revising the scene. “Ilya” is the subject of the main clause and the only option that names the person performing that action.',
-    strategy: 'Ask who performs the action in the opening modifier and make that person the main-clause subject.',
-    difficultyEvidence: ['The reader must resolve the modifier’s implied agent before evaluating the main clause.', 'Several options place the scene or station immediately after the modifier, creating plausible but dangling attachments.', 'Only the subject Ilya can perform the revision.'],
+    solution: 'Both opening participles describe the same person: someone must revise the scene and watch the passing lights. Ilya is the only option who can perform both actions while noticing the editor at the station.',
+    strategy: 'Match every coordinated opening modifier to the subject of the main clause, not just the first modifier.',
+    difficultyEvidence: ['The reader must attach two coordinated participles to a single grammatical subject.', 'The editor is present in the scene but performs neither action on the train.', 'The scene and lights can participate in one event but cannot revise the draft.'],
   },
   {
     domain: 'standard-english-conventions', subject: 'science', skill: 'verb-tense-sequence', difficulty: 'hard', key: 'C',
@@ -430,6 +381,4 @@ const MODULE_1_DRAFTS: readonly ItemDraft[] = [
   },
 ];
 
-export const EXAM_13_RW_MODULE_1: readonly ReadingWritingMultipleChoiceQuestion[] = Object.freeze(
-  MODULE_1_DRAFTS.map((draft, index) => item(index + 1, draft)),
-);
+export const EXAM_13_RW_MODULE_1 = buildReadingWritingModule(1, MODULE_1_DRAFTS);

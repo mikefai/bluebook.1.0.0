@@ -19,4 +19,28 @@ describe('Exam 13 Reading and Writing content contract', () => {
     validateSources(all);
     expect(findNearDuplicates([...exam11Rw, ...exam12Rw, ...all], 0.78)).toEqual([]);
   });
+
+  it('does not let answer length reveal most non-SEC keys', () => {
+    const nonSec = all.filter((question) => question.domain !== 'standard-english-conventions');
+    let correctAtLongest = 0;
+    let correctUniquelyLongest = 0;
+
+    for (const question of nonSec) {
+      const lengths = Object.entries(question.choices).map(([letter, choice]) => ({
+        letter,
+        words: choice.trim().split(/\s+/u).length,
+      }));
+      const longest = Math.max(...lengths.map(({ words }) => words));
+      const correctLength = lengths.find(({ letter }) => letter === question.correctAnswer)?.words;
+      if (correctLength === longest) correctAtLongest += 1;
+      if (correctLength === longest && lengths.filter(({ words }) => words === longest).length === 1) {
+        correctUniquelyLongest += 1;
+      }
+    }
+    expect(nonSec).toHaveLength(40);
+    expect(correctAtLongest, `Correct answers tied for or were uniquely longest in ${correctAtLongest}/40 non-SEC items.`)
+      .toBeLessThanOrEqual(12);
+    expect(correctUniquelyLongest, `Correct answers were uniquely longest in ${correctUniquelyLongest}/40 non-SEC items.`)
+      .toBeLessThanOrEqual(8);
+  });
 });
