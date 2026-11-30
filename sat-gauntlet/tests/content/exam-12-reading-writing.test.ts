@@ -18,13 +18,16 @@ function wordCount(text: string): number {
   return text.trim().split(/\s+/).length;
 }
 
-function isUniqueLongestKey(question: (typeof all)[number]): boolean {
-  const choiceLengths = Object.entries(question.choices).map(([letter, text]) => ({
+function keyLengthProfile(question: (typeof all)[number]): { readonly rank: number; readonly tied: boolean } {
+  const lengths = Object.entries(question.choices).map(([letter, text]) => ({
     letter,
     length: wordCount(text),
   }));
-  const keyLength = choiceLengths.find(({ letter }) => letter === question.correctAnswer)!.length;
-  return keyLength > Math.max(...choiceLengths.filter(({ letter }) => letter !== question.correctAnswer).map(({ length }) => length));
+  const keyLength = lengths.find(({ letter }) => letter === question.correctAnswer)!.length;
+  return {
+    rank: 1 + lengths.filter(({ length }) => length > keyLength).length,
+    tied: lengths.filter(({ length }) => length === keyLength).length > 1,
+  };
 }
 
 describe('Exam 12 Reading and Writing content contract', () => {
@@ -46,7 +49,7 @@ describe('Exam 12 Reading and Writing content contract', () => {
     expect(findNearDuplicates([...exam11Rw, ...all], 0.78)).toEqual([]);
   });
 
-  it('does not make the key the unique longest choice across the opening non-vocabulary items', () => {
+  it('balances the key word-count rank across the opening non-vocabulary items', () => {
     const excluded = new Set([
       'sat12-rw-m1-01', 'sat12-rw-m1-07', 'sat12-rw-m1-17',
       'sat12-rw-m2-03', 'sat12-rw-m2-07', 'sat12-rw-m2-16', 'sat12-rw-m2-19',
@@ -55,9 +58,19 @@ describe('Exam 12 Reading and Writing content contract', () => {
       const itemNumber = Number(question.id.slice(-2));
       return itemNumber <= 20 && !excluded.has(question.id);
     });
-    const uniqueLongestKeys = openingItems.filter(isUniqueLongestKey).map(({ id }) => id);
+    const profiles = openingItems.map(keyLengthProfile);
+    const buckets = {
+      uniqueLongest: profiles.filter(({ rank, tied }) => rank === 1 && !tied).length,
+      uniqueSecond: profiles.filter(({ rank, tied }) => rank === 2 && !tied).length,
+      uniqueThird: profiles.filter(({ rank, tied }) => rank === 3 && !tied).length,
+      uniqueShortest: profiles.filter(({ rank, tied }) => rank === 4 && !tied).length,
+      tied: profiles.filter(({ tied }) => tied).length,
+    };
 
     expect(openingItems).toHaveLength(33);
-    expect(uniqueLongestKeys).toEqual([]);
+    for (const count of Object.values(buckets)) {
+      expect(count).toBeGreaterThanOrEqual(4);
+      expect(count).toBeLessThanOrEqual(10);
+    }
   });
 });
