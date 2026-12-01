@@ -20,6 +20,17 @@ describe('Exam 13 Reading and Writing content contract', () => {
     expect(findNearDuplicates([...exam11Rw, ...exam12Rw, ...all], 0.78)).toEqual([]);
   });
 
+  it('keeps M1-18 as an Expression of Ideas report-synthesis task with a two-exposure goal', () => {
+    const item = m1.find((question) => question.id === 'sat13-rw-m1-18');
+
+    expect(item).toMatchObject({
+      domain: 'expression-of-ideas',
+      skill: 'notes-synthesis',
+      stem: 'Which sentence best achieves the student’s goal?',
+    });
+    expect(item?.passage).toContain('The student wants the report to compare the cover’s performance in the two exposure conditions.');
+  });
+
   it('balances correct-answer length ranks across non-SEC items', () => {
     const nonSec = all.filter((question) => question.domain !== 'standard-english-conventions');
     const rankProfile = [0, 0, 0, 0];

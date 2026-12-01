@@ -23,8 +23,8 @@
 | sat13-rw-m1-15 | reading-writing | 1 | information-and-ideas | layered-inference | very-hard: The reader must infer shared recognition from two different symbolic choices.<br>The crossed-out location and unreadable clock both withhold precise plans.<br>The calendar detail limits an interpretation that they have scheduled a meeting. | B | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
 | sat13-rw-m1-16 | reading-writing | 1 | expression-of-ideas | notes-synthesis | very-hard: The reader must synthesize three notes into a sequence rather than list them separately.<br>The notes distinguish the vendors’ early use from workers’ later use.<br>The grant supports longer hours, not a claim that every resident attended. | A | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
 | sat13-rw-m1-17 | reading-writing | 1 | expression-of-ideas | logical-transition | hard: The reader must distinguish simultaneous complementary effects from causation.<br>The transition must preserve that both features remain in the design. | B | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
-| sat13-rw-m1-18 | reading-writing | 1 | expression-of-ideas | precise-conclusion | very-hard: The reader must synthesize the direct-sun difference and the matched indoor rates for the report.<br>The response must distinguish case temperature from the unmeasured accuracy of instruments inside the cases.<br>The report goal requires a scoped comparison rather than a single-condition result or a universal claim. | D | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
-| sat13-rw-m1-19 | reading-writing | 1 | expression-of-ideas | precise-conclusion | hard: The reader must reconcile a metaphorical role with concrete routines that continue in the clock’s absence.<br>The sentence must not infer a repair or deny the clock’s symbolic importance. | D | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
+| sat13-rw-m1-18 | reading-writing | 1 | expression-of-ideas | notes-synthesis | very-hard: The writer must synthesize a covered-versus-uncovered difference in direct sun with the matched indoor result.<br>Two plausible comparison errors distinguish an across-exposure rate change from the cover’s effect and an absolute rate from a reduction.<br>The report must combine both exposures while limiting its statement to the case-warming rates in the notes. | D | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
+| sat13-rw-m1-19 | reading-writing | 1 | expression-of-ideas | precise-conclusion | very-hard: The reader must compare a universal schedule claim with two routines that now follow distinct cues.<br>The delivery directions show a remaining spatial role that must be separated from timekeeping.<br>Current routines qualify the narrator’s claim but do not establish how the groups were scheduled before the clock stopped. | D | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
 | sat13-rw-m1-20 | reading-writing | 1 | expression-of-ideas | notes-synthesis | very-hard: The reader must distinguish satisfaction ratings from a separate behavior measure.<br>The notes show a difference in chair movement but do not establish that layout caused it.<br>The requested comparison excludes a claim that either room was preferred. | A | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
 | sat13-rw-m1-21 | reading-writing | 1 | expression-of-ideas | notes-synthesis | hard: The reader must distinguish the preserved names from the changed border.<br>The sentence must show continuity and change rather than treating them as mutually exclusive. | A | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
 | sat13-rw-m1-22 | reading-writing | 1 | standard-english-conventions | punctuation-with-coordinating-conjunctions | hard: The reader must recognize two independent clauses joined by a contrastive coordinating conjunction.<br>The semicolon and colon distractors each create an incorrect double boundary before “but.”<br>The date is recorded, while authorization remains absent; the contrast must remain explicit. | C | Original — Original hypothetical passage written for this exam; people, records, and events are invented. | — |
@@ -65,6 +65,7 @@
 
 No findings.
 
+
 ## Manual 54-Item Review and Profile Appendix
 
 ### Item-by-item review
@@ -88,8 +89,8 @@ No findings.
 | sat13-rw-m1-15 | B infers shared recognition of the father’s station while respecting that neither sibling sets a future visit. |
 | sat13-rw-m1-16 | A connects the vendors’ early use, workers’ later use, and the grant’s effect on market hours without claiming universal attendance. |
 | sat13-rw-m1-17 | B adds the larger-type result to the map result without implying causation or substitution. |
-| sat13-rw-m1-18 | D meets the report goal by comparing the direct-sun reduction with matched indoor rates and limiting the claim to measured case temperatures. |
-| sat13-rw-m1-19 | D reconciles the clock’s symbolic role with routines that continue without it. |
+| sat13-rw-m1-18 | D combines the direct-sun covered/uncovered rates (0.2/0.8 degrees per hour) with the matched 0.3 indoor rates and scopes the report to these two trials. |
+| sat13-rw-m1-19 | D distinguishes the bus- and bell-cued routines from the clock’s continuing landmark role without projecting present behavior backward. |
 | sat13-rw-m1-20 | A combines the satisfaction and chair-movement notes while leaving layout as an observed association. |
 | sat13-rw-m1-21 | A preserves the recorded labor names and the later border change as compatible facts. |
 | sat13-rw-m1-22 | C uses a comma before “but” to join the independent clauses; the distractors create a comma splice or a double boundary. |
@@ -129,7 +130,7 @@ No findings.
 ### Content and difficulty profile
 
 - The section contains 54 items, split 27/27 across the modules. Domain totals are 15 Craft and Structure, 14 Information and Ideas, 11 Expression of Ideas, and 14 Standard English Conventions. Subject totals are 14 science, 14 history/social studies, 13 humanities, and 13 literature.
-- Manual review supports 22 substantively very-hard items (10 in Module 1 and 12 in Module 2); the remaining 32 are hard. No easy or medium items are present.
+- Manual review supports 23 substantively very-hard items (11 in Module 1 and 12 in Module 2); 22 remain if M1-18 is excluded because its revised report-synthesis item is still disputed. The remaining 31 are hard; no easy or medium items are present.
 
 | Very-hard item | Evidence for the classification |
 |---|---|
@@ -141,7 +142,8 @@ No findings.
 | sat13-rw-m1-13 | Combines a four-of-six-day pattern with nonrandom pond selection and unequal runoff, limiting causal attribution. |
 | sat13-rw-m1-15 | Infers shared recognition from separate symbolic choices while the calendar detail undercuts a scheduled-meeting claim. |
 | sat13-rw-m1-16 | Synthesizes vendors’ early use, workers’ later use, and a grant’s support for longer hours without claiming universal attendance. |
-| sat13-rw-m1-18 | Compares the direct-sun difference with matched indoor rates and limits the report to measured case temperature, not instrument accuracy. |
+| sat13-rw-m1-18 | Synthesizes covered-versus-uncovered rates in direct sun with the matched indoor result; distinguishes cross-exposure subtraction from an absolute rate treated as a reduction. |
+| sat13-rw-m1-19 | Integrates two routines’ new cues with the stopped clock’s use as a landmark; limits conclusions about how the routines worked before the clock stopped. |
 | sat13-rw-m1-20 | Combines satisfaction ratings with a separate movement measure while avoiding a preference or causal claim. |
 | sat13-rw-m2-03 | Separates locating a repair from noticing it first, then relates both visitor tasks to the conservator’s argument. |
 | sat13-rw-m2-04 | Connects the outline and limited memory of a frame to a separate box question without inferring discovery, contents, or who moved it. |
@@ -159,4 +161,82 @@ No findings.
 - Stored answer counts remain A/B/C/D = 14/14/13/13. The average-rank profile is 9/11/12/8 across four ascending bands: rank ≤1.5, (1.5, 2.5], (2.5, 3.5], and >3.5. Average rank for ties is the number of shorter choices plus (the number tied + 1)/2. The two all-four-equal items enter the profile at rank 2.5 but are excluded from edge-cue counts; among the remaining 38 non-SEC items, keys are shortest on 11 (7 uniquely) and longest on 11 (8 uniquely). The regression caps both edge counts at 12 and unique edge counts at 8.
 - All 54 passages are original hypothetical writing. The content contract, source validation, cross-exam near-duplicate check, and section audit passed with no blocking findings.
 - The sentence-overlap items M2-20, M2-24, and M2-26 were completed under all four choices: the dependent-clause punctuation, announced-list colon, and multi-boundary sentence each have one valid completion. M2-25’s reflexive distractor was replaced with the inanimate “itself.”
-- Craft and Structure M1/M2 item 4 now asks about sentence function. M1/M2 item 6 now tests sentence function and explanation structure rather than quantitative comparison. M1-17 includes location-accuracy evidence; M1-18 supplies matched indoor warming rates.
+- Craft and Structure M1/M2 item 4 now asks about sentence function. M1/M2 item 6 now tests sentence function and explanation structure rather than quantitative comparison. M1-17 includes location-accuracy evidence; M1-18 is a two-exposure report-synthesis task; M1-19 distinguishes the stopped clock’s schedule and landmark roles.
+
+## Fix Round 4 — M1-18 Expression of Ideas repair
+
+M1-18 is now a notes-synthesis report sentence task. Its goal requires comparing the cover’s performance in direct sun and indoors, without stating that instrument accuracy was unmeasured. The key combines the covered/uncovered rates in direct sun with the matched indoor rates and limits the statement to these two trials. Its distractors respectively omit one exposure, compare the covered-case rates across different exposures as if that measured the cover’s effect, and confuse an absolute warming rate with a reduction.
+
+The manual ledger counts 23 substantive very-hard items (11 in Module 1 and 12 in Module 2); 22 remain if M1-18 is excluded. M1-19 independently supports the floor: the student must distinguish two routines’ new time cues from the stopped clock’s continuing navigation role, while avoiding conclusions about earlier schedules. The section retains 54 questions, domain totals 15/14/11/14, subject totals 14/14/13/13, and key counts A/B/C/D = 14/14/13/13. M1-18 remains in the third average-rank band, so the 9/11/12/8 profile and edge counts remain unchanged.
+
+The first focused run after revising M1-19 found 9 uniquely longest correct answers among 38 eligible items. An option was lengthened without changing the supported inference; the final focused contract passed. The first whitespace check after restoring the manual appendix found carriage-return whitespace on report lines 67, 68, 145, and 146. Those line endings were normalized before the final check.
+
+### Focused contract
+
+Command, from `sat-gauntlet/`:
+
+```text
+npm run test:run -- tests/content/exam-13-reading-writing.test.ts
+```
+
+Observed output:
+
+```text
+> sat-gauntlet-11-15@1.0.0 test:run
+> vitest run tests/content/exam-13-reading-writing.test.ts
+
+
+ RUN  v5.1.1 C:/Users/MIKE/.codex/worktrees/sat-gauntlet-five-exams/WORKSTATION/sat-gauntlet
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  02:59:25
+   Duration  1.30s (environment 66%, setup 12%, transform 10%, tests 8%, import 3%)
+```
+
+### Section audit
+
+Command, from `sat-gauntlet/`:
+
+```text
+npm run audit:content -- --exam 13 --section reading-writing --write-report
+```
+
+Observed output:
+
+```text
+> sat-gauntlet-11-15@1.0.0 audit:content
+> node scripts/run-audit-content.mjs --exam 13 --section reading-writing --write-report
+
+Wrote reports/content/exam-13-reading-writing.md
+Loaded Exam 13 reading-writing section: 54 questions
+No blocking content findings.
+```
+
+### Typecheck
+
+Command, from `sat-gauntlet/`:
+
+```text
+npm run typecheck
+```
+
+Observed output:
+
+```text
+> sat-gauntlet-11-15@1.0.0 typecheck
+> tsc --noEmit
+```
+
+`tsc --noEmit` exited with code 0 and no diagnostics.
+
+### Diff whitespace check
+
+Command, from the repository root:
+
+```text
+git diff --check
+```
+
+Observed output: no output; exit code 0.
