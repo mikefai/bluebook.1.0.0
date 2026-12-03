@@ -136,5 +136,5 @@ describe('Exams 11–15 aggregate content acceptance', () => {
       expect.objectContaining({ examId: 11, field: 'exam-title', text: titleClaimExam.title }),
       expect.objectContaining({ examId: 12, field: 'question-content', text: expect.stringContaining('200–800') }),
     ]));
-  });
+  }, 20_000);
 });

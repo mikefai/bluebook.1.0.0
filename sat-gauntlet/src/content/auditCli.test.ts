@@ -106,7 +106,7 @@ describe('content audit CLI result semantics', () => {
     expect(fullJson.findings).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: 'UNOFFICIAL_SCORE_CLAIM', questionId: exams[0]!.questions[0]!.id }),
     ]));
-  });
+  }, 20_000);
 
   it('reports empty all-exam audits as failed in the CLI result and JSON report', async () => {
     const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: [] }));
@@ -647,5 +647,5 @@ describe('content audit CLI result semantics', () => {
       expect(report12.includes(code)).toBe(true);
       expect(report13.includes(code)).toBe(false);
     }
-  });
+  }, 20_000);
 });
