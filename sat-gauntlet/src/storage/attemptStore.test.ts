@@ -103,6 +103,7 @@ function persistedState(): PersistedState {
       highlights: {
         'sat11-rw-m1-01': [{ start: 4, end: 16, text: 'the evidence' }],
       },
+      eliminatedOptionsByQuestion: { 'sat11-rw-m1-01': ['B'] },
       flaggedQuestionIds: ['sat11-rw-m1-01'],
     },
     completedAttempts: [completedAttempt()],
@@ -185,6 +186,7 @@ describe('attemptStore', () => {
     expect(activeSession.highlights).toEqual({
       'sat11-rw-m1-01': [{ start: 4, end: 16, text: 'the evidence' }],
     });
+    expect(activeSession.eliminatedOptionsByQuestion).toEqual({ 'sat11-rw-m1-01': ['B'] });
     expect(activeSession.flaggedQuestionIds).toEqual(['sat11-rw-m1-01']);
     expect(loaded.completedAttempts).toEqual([completedAttempt()]);
     expect(activeSession.deadlineMs).toBe(1_921_000);
@@ -239,7 +241,7 @@ describe('attemptStore', () => {
     const activeSession = currentState.activeSession;
     if (activeSession === null) throw new Error('Expected fixture active session');
     const legacySession = Object.fromEntries(
-      Object.entries(activeSession).filter(([key]) => !['secondsByQuestion', 'attemptId', 'revision'].includes(key)),
+      Object.entries(activeSession).filter(([key]) => !['secondsByQuestion', 'attemptId', 'revision', 'eliminatedOptionsByQuestion'].includes(key)),
     );
     const legacyState = { ...currentState, activeSession: legacySession };
     const legacyBytes = JSON.stringify(legacyState);
@@ -254,6 +256,7 @@ describe('attemptStore', () => {
         attemptId: `legacy-11-timed-${activeSession.stageStartedAtMs.toString(36)}`,
         revision: 0,
         secondsByQuestion: {},
+        eliminatedOptionsByQuestion: {},
       },
     });
     expect(loaded.activeSession?.deadlineMs).toBe(1_921_000);
@@ -289,7 +292,7 @@ describe('attemptStore', () => {
     const activeSession = currentState.activeSession;
     if (activeSession === null) throw new Error('Expected fixture active session');
     const previousSession = Object.fromEntries(
-      Object.entries(activeSession).filter(([key]) => key !== 'attemptId' && key !== 'revision'),
+      Object.entries(activeSession).filter(([key]) => !['attemptId', 'revision', 'eliminatedOptionsByQuestion'].includes(key)),
     );
     const storage = storageWithPayload(JSON.stringify({ ...currentState, activeSession: previousSession }));
 
@@ -299,6 +302,21 @@ describe('attemptStore', () => {
     expect(firstLoad.activeSession?.attemptId).toBe(`legacy-11-timed-${activeSession.stageStartedAtMs.toString(36)}`);
     expect(firstLoad.activeSession?.revision).toBe(0);
     expect(secondLoad).toEqual(firstLoad);
+  });
+
+  it('adds empty eliminated-choice state when migrating the previous current V1 session shape', () => {
+    const currentState = persistedState();
+    const activeSession = currentState.activeSession;
+    if (activeSession === null) throw new Error('Expected fixture active session');
+    const previousCurrentSession = Object.fromEntries(
+      Object.entries(activeSession).filter(([key]) => key !== 'eliminatedOptionsByQuestion'),
+    );
+    const storage = storageWithPayload(JSON.stringify({ ...currentState, activeSession: previousCurrentSession }));
+
+    const loaded = loadPersistedState(storage);
+
+    expect(loaded.activeSession?.eliminatedOptionsByQuestion).toEqual({});
+    expect(loaded.activeSession?.answers).toEqual(activeSession.answers);
   });
 
   it('falls back for corrupt JSON and non-object top-level values without touching the current app key', () => {
@@ -376,6 +394,20 @@ describe('attemptStore', () => {
           mode: 'practice',
           deadlineMs: 1_921_000,
         },
+      }),
+    ],
+    [
+      'invalid eliminated choice',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, eliminatedOptionsByQuestion: { 'sat11-rw-m1-01': ['E'] } },
+      }),
+    ],
+    [
+      'eliminated choice outside the active session scope',
+      (state: any) => ({
+        ...state,
+        activeSession: { ...state.activeSession, eliminatedOptionsByQuestion: { 'sat11-rw-m2-01': ['A'] } },
       }),
     ],
   ])('falls back safely for %s', (_label, mutate) => {

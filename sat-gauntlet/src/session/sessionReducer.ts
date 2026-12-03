@@ -1,4 +1,4 @@
-import type { AttemptAnswers, ExamId, ModuleId } from '../domain/types';
+import type { AttemptAnswers, ChoiceLetter, ExamId, ModuleId } from '../domain/types';
 
 export type SessionStage =
   | 'rw-m1'
@@ -39,6 +39,7 @@ export interface SessionState {
   readonly answers: AttemptAnswers;
   readonly notes: Readonly<Record<string, string>>;
   readonly highlights: Readonly<Record<string, readonly HighlightRange[]>>;
+  readonly eliminatedOptionsByQuestion: Readonly<Record<string, readonly ChoiceLetter[]>>;
   readonly secondsByQuestion: Readonly<Record<string, number>>;
   readonly flaggedQuestionIds: readonly string[];
   /** Reading and Writing and Math modules only; the break is never submitted. */
@@ -64,6 +65,12 @@ export type SessionAction =
       readonly stage: SessionStage;
       readonly questionId: string;
       readonly highlights: readonly HighlightRange[];
+    }
+  | {
+      readonly type: 'TOGGLE_ELIMINATED_OPTION';
+      readonly stage: SessionStage;
+      readonly questionId: string;
+      readonly choice: ChoiceLetter;
     }
   | {
       readonly type: 'ADD_QUESTION_TIME';
@@ -296,6 +303,7 @@ export function createSession(examId: ExamId, mode: SessionMode, nowMs: number):
     answers: {},
     notes: {},
     highlights: {},
+    eliminatedOptionsByQuestion: {},
     secondsByQuestion: {},
     flaggedQuestionIds: [],
     submittedStages: [],
@@ -357,6 +365,21 @@ function reduceSession(state: SessionState, action: SessionAction): SessionState
       if (highlights.length === 0) delete byQuestion[action.questionId];
       else byQuestion[action.questionId] = highlights;
       return { ...state, highlights: byQuestion };
+    }
+    case 'TOGGLE_ELIMINATED_OPTION': {
+      assertActiveStage(state, action.stage);
+      assertQuestionMatchesStage(state, action.stage, action.questionId);
+      if (!['A', 'B', 'C', 'D'].includes(action.choice)) {
+        throw new TypeError('choice must be one of A, B, C, or D');
+      }
+      const byQuestion = copyRecord(state.eliminatedOptionsByQuestion);
+      const current = byQuestion[action.questionId] ?? [];
+      const next = current.includes(action.choice)
+        ? current.filter((choice) => choice !== action.choice)
+        : [...current, action.choice];
+      if (next.length === 0) delete byQuestion[action.questionId];
+      else byQuestion[action.questionId] = next;
+      return { ...state, eliminatedOptionsByQuestion: byQuestion };
     }
     case 'ADD_QUESTION_TIME': {
       assertActiveStage(state, action.stage);

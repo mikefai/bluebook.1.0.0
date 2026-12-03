@@ -27,6 +27,7 @@ describe('sessionReducer', () => {
       answers: {},
       notes: {},
       highlights: {},
+      eliminatedOptionsByQuestion: {},
       secondsByQuestion: {},
       flaggedQuestionIds: [],
       submittedStages: [],
@@ -200,6 +201,12 @@ describe('sessionReducer', () => {
       stage: 'rw-m1',
       questionId: 'sat11-rw-m1-07',
     });
+    session = sessionReducer(session, {
+      type: 'TOGGLE_ELIMINATED_OPTION',
+      stage: 'rw-m1',
+      questionId: 'sat11-rw-m1-07',
+      choice: 'B',
+    });
 
     expect(session).toMatchObject({
       currentQuestionIndex: 6,
@@ -208,9 +215,35 @@ describe('sessionReducer', () => {
       highlights: {
         'sat11-rw-m1-07': [{ start: 12, end: 26, text: 'final sentence' }],
       },
+      eliminatedOptionsByQuestion: { 'sat11-rw-m1-07': ['B'] },
       flaggedQuestionIds: ['sat11-rw-m1-07'],
     });
     expect(Object.hasOwn(session.answers, 'sat11-rw-m1-08')).toBe(false);
+  });
+
+  it('toggles eliminated choices in session state without changing the selected answer', () => {
+    let session = createSession(11, 'practice', 1_000);
+    session = sessionReducer(session, {
+      type: 'SET_ANSWER', stage: 'rw-m1', questionId: 'sat11-rw-m1-01', answer: 'C',
+    });
+    session = sessionReducer(session, {
+      type: 'TOGGLE_ELIMINATED_OPTION', stage: 'rw-m1', questionId: 'sat11-rw-m1-01', choice: 'B',
+    });
+    expect(session.eliminatedOptionsByQuestion).toEqual({ 'sat11-rw-m1-01': ['B'] });
+    expect(session.answers).toEqual({ 'sat11-rw-m1-01': 'C' });
+
+    session = sessionReducer(session, {
+      type: 'TOGGLE_ELIMINATED_OPTION', stage: 'rw-m1', questionId: 'sat11-rw-m1-01', choice: 'A',
+    });
+    expect(session.eliminatedOptionsByQuestion).toEqual({ 'sat11-rw-m1-01': ['B', 'A'] });
+    session = sessionReducer(session, {
+      type: 'TOGGLE_ELIMINATED_OPTION', stage: 'rw-m1', questionId: 'sat11-rw-m1-01', choice: 'B',
+    });
+    expect(session.eliminatedOptionsByQuestion).toEqual({ 'sat11-rw-m1-01': ['A'] });
+    session = sessionReducer(session, {
+      type: 'TOGGLE_ELIMINATED_OPTION', stage: 'rw-m1', questionId: 'sat11-rw-m1-01', choice: 'A',
+    });
+    expect(session.eliminatedOptionsByQuestion).toEqual({});
   });
 
   it('binds every question edit and timing action to a canonical ID for this exam and active module', () => {

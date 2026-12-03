@@ -81,7 +81,6 @@ export function ExamRunner({
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [confirmStage, setConfirmStage] = useState<ModuleStage | null>(null);
   const [checkedQuestionIds, setCheckedQuestionIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [eliminatedByQuestion, setEliminatedByQuestion] = useState<Readonly<Record<string, readonly ChoiceLetter[]>>>(() => ({}));
   const [toolEditNotice, setToolEditNotice] = useState<string | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
   const breakHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -110,7 +109,7 @@ export function ExamRunner({
   const answer = currentAnswer(question, session.answers);
   const isFlagged = question !== undefined && session.flaggedQuestionIds.includes(question.id);
   const checked = question !== undefined && checkedQuestionIds.has(question.id);
-  const eliminated = question ? eliminatedByQuestion[question.id] ?? [] : [];
+  const eliminated = question ? session.eliminatedOptionsByQuestion[question.id] ?? [] : [];
 
   if (activeTimingRef.current === null) {
     activeTimingRef.current = {
@@ -338,11 +337,11 @@ export function ExamRunner({
   const toggleEliminated = (letter: ChoiceLetter): void => {
     if (isExiting) return;
     if (expireAtUserBoundary() === null || !question) return;
-    setEliminatedByQuestion((previous) => {
-      const nextLetters = new Set(previous[question.id] ?? []);
-      if (nextLetters.has(letter)) nextLetters.delete(letter);
-      else nextLetters.add(letter);
-      return { ...previous, [question.id]: [...nextLetters] };
+    dispatch({
+      type: 'TOGGLE_ELIMINATED_OPTION',
+      stage: session.stage,
+      questionId: question.id,
+      choice: letter,
     });
   };
 

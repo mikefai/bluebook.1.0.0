@@ -2,6 +2,7 @@ import type {
   AccuracySummary,
   AttemptAnswers,
   AttemptResult,
+  ChoiceLetter,
   DomainId,
   ExamId,
 } from '../domain/types';
@@ -243,6 +244,22 @@ function isFlagList(value: unknown, examId: ExamId, stage: SessionStage): value 
   return true;
 }
 
+function isEliminatedOptionsRecord(value: unknown, examId: ExamId, stage: SessionStage): boolean {
+  if (!isSafeRecord(value)) return false;
+  const validChoices: readonly ChoiceLetter[] = ['A', 'B', 'C', 'D'];
+  return Object.entries(value).every(([questionId, choices]) => {
+    if (!isQuestionIdInSessionScope(questionId, examId, stage) || !isDenseArray(choices) || choices.length === 0) {
+      return false;
+    }
+    const seen = new Set<string>();
+    for (const choice of choices) {
+      if (typeof choice !== 'string' || !validChoices.includes(choice as ChoiceLetter) || seen.has(choice)) return false;
+      seen.add(choice);
+    }
+    return true;
+  });
+}
+
 function expectedDeadline(mode: SessionMode, stage: SessionStage, stageStartedAtMs: number): number | null {
   if (mode === 'practice' || stage === 'complete') return null;
   const duration = stage === 'break' ? BREAK_DURATION_MS : MODULE_DURATIONS_MS[stage];
@@ -264,6 +281,7 @@ function isSessionState(value: unknown): value is SessionState {
       'answers',
       'notes',
       'highlights',
+      'eliminatedOptionsByQuestion',
       'secondsByQuestion',
       'flaggedQuestionIds',
       'submittedStages',
@@ -289,6 +307,7 @@ function isSessionState(value: unknown): value is SessionState {
     !isQuestionAnswerRecord(session.answers, examId, session.stage) ||
     !isQuestionStringRecord(session.notes, examId, session.stage) ||
     !isHighlightsRecord(session.highlights, examId, session.stage) ||
+    !isEliminatedOptionsRecord(session.eliminatedOptionsByQuestion, examId, session.stage) ||
     !isQuestionNumberRecord(session.secondsByQuestion, examId, session.stage) ||
     !isFlagList(session.flaggedQuestionIds, examId, session.stage) ||
     !isDenseArray(session.submittedStages)
@@ -593,11 +612,36 @@ const LEGACY_SESSION_KEYS = [
   'answers',
   'notes',
   'highlights',
+  'eliminatedOptionsByQuestion',
   'flaggedQuestionIds',
   'submittedStages',
 ] as const;
 
 const PREVIOUS_SESSION_KEYS = [
+  'examId',
+  'mode',
+  'stage',
+  'stageStartedAtMs',
+  'deadlineMs',
+  'currentQuestionIndex',
+  'answers',
+  'notes',
+  'highlights',
+  'eliminatedOptionsByQuestion',
+  'secondsByQuestion',
+  'flaggedQuestionIds',
+  'submittedStages',
+] as const;
+
+const PRE_ELIMINATION_LEGACY_SESSION_KEYS = LEGACY_SESSION_KEYS.filter(
+  (key) => key !== 'eliminatedOptionsByQuestion',
+);
+const PRE_ELIMINATION_PREVIOUS_SESSION_KEYS = PREVIOUS_SESSION_KEYS.filter(
+  (key) => key !== 'eliminatedOptionsByQuestion',
+);
+const PRE_ELIMINATION_CURRENT_SESSION_KEYS = [
+  'attemptId',
+  'revision',
   'examId',
   'mode',
   'stage',
@@ -617,9 +661,11 @@ function normalizePreviousV1Session(value: unknown): unknown {
   if (!hasExactKeys(value, ['version', 'activeSession', 'completedAttempts'])) return value;
   if (value.version !== 1 || value.activeSession === null) return value;
   const active = value.activeSession;
-  const missingTiming = hasExactKeys(active, LEGACY_SESSION_KEYS);
-  const missingIdentity = hasExactKeys(active, PREVIOUS_SESSION_KEYS);
-  if (!missingTiming && !missingIdentity) return value;
+  const missingTiming = hasExactKeys(active, PRE_ELIMINATION_LEGACY_SESSION_KEYS) || hasExactKeys(active, LEGACY_SESSION_KEYS);
+  const missingIdentity = hasExactKeys(active, PRE_ELIMINATION_PREVIOUS_SESSION_KEYS) || hasExactKeys(active, PREVIOUS_SESSION_KEYS);
+  const missingEliminations =
+    hasExactKeys(active, PRE_ELIMINATION_CURRENT_SESSION_KEYS) || missingTiming || missingIdentity;
+  if (!missingTiming && !missingIdentity && !missingEliminations) return value;
 
   const examId = (active as UnknownRecord).examId;
   const mode = (active as UnknownRecord).mode;
@@ -629,6 +675,7 @@ function normalizePreviousV1Session(value: unknown): unknown {
     !isMode(mode) ||
     !isFiniteNonnegative(stageStartedAtMs)
   ) return value;
+  const needsIdentity = missingTiming || missingIdentity;
   const attemptId = `legacy-${examId}-${mode}-${stageStartedAtMs.toString(36)}`;
 
   return {
@@ -636,8 +683,8 @@ function normalizePreviousV1Session(value: unknown): unknown {
     activeSession: {
       ...(active as UnknownRecord),
       ...(missingTiming ? { secondsByQuestion: {} } : {}),
-      attemptId,
-      revision: 0,
+      ...(missingEliminations ? { eliminatedOptionsByQuestion: {} } : {}),
+      ...(needsIdentity ? { attemptId, revision: 0 } : {}),
     },
     completedAttempts: value.completedAttempts,
   };

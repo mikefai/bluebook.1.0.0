@@ -10,11 +10,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:e2e": "playwright test",
     "audit:content": "node scripts/run-audit-content.mjs",
-    "guard:current": "node tools/assert-current-app-untouched.mjs"
+    "guard:current": "node tools/assert-current-app-untouched.mjs",
+    "check": "npm run typecheck && npm run test:run && npm run audit:content -- --all && npm run build && npm run guard:current"
   },
   "dependencies": {
     "katex": "0.19.1",

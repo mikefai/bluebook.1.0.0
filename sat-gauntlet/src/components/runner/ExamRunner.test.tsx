@@ -285,6 +285,7 @@ describe('ExamRunner', () => {
     expect(screen.getByRole('button', { name: /eliminate option a/i })).toHaveAttribute('aria-pressed', 'true');
     expect(choiceA).toHaveAttribute('aria-checked', 'false');
     expect(onPersist.mock.calls.every(([state]) => state.answers[question.id] === undefined)).toBe(true);
+    expect(onPersist.mock.calls.at(-1)?.[0].eliminatedOptionsByQuestion[question.id]).toEqual(['A']);
   });
 
   it.each(['{Enter}', ' '])('lets %s toggle elimination without selecting the radio', async (key) => {
