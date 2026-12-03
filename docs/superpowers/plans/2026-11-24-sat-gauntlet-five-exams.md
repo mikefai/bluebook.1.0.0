@@ -1119,7 +1119,7 @@ git commit -m "content: add and verify exam 15 math"
 - Consumes: repository with Exams 11–15, `validateExamSet`, `findNearDuplicates`, and the complete validator registry.
 - Produces: deterministic machine-readable and human-readable all-content audit reports with zero blocking findings.
 
-- [ ] **Step 1: Write the failing aggregate acceptance test**
+- [x] **Step 1: Write the failing aggregate acceptance test**
 
 ~~~ts
 const exams = repository.list().map(({ id }) => repository.get(id));
@@ -1135,21 +1135,21 @@ expect(findNearDuplicates(allQuestions(exams), 0.78)).toEqual([]);
 
 Also assert exactly 435 MC and 55 SPR across the five forms, at least 200 very-hard items, 70 contextual Math items, five balanced answer distributions, no key pattern violations, complete source metadata, and no forbidden official/scaled-score claims in content.
 
-- [ ] **Step 2: Run the audit test and record every real finding**
+- [x] **Step 2: Run the audit test and record every real finding**
 
 Run: `npm run test:run -- tests/content/all-exams.test.ts` and `npm run audit:content -- --all --write-report`.
 Expected initially: FAIL if any cross-exam duplicate, pattern, validator, source, quota, or wording issue remains; save the exact failure list before editing.
 
-- [ ] **Step 3: Remediate each finding at the owning item or validator**
+- [x] **Step 3: Remediate each finding at the owning item or validator**
 
 Do not weaken thresholds, add allowlists for convenience, or change tests to bless a failure. Replace or correct the content, rationale, key, source, or solver that caused the finding.
 
-- [ ] **Step 4: Re-run the full content and unit gates**
+- [x] **Step 4: Re-run the full content and unit gates**
 
 Run: `npm run audit:content -- --all --write-report`, `npm run test:run -- tests/content src/content src/domain`, and `npm run typecheck`.
 Expected: zero blocking findings; 490/490 schema-valid; 220/220 Math validator matches.
 
-- [ ] **Step 5: Primary report review and commit**
+- [x] **Step 5: Primary report review and commit**
 
 Primary agent compares the JSON and Markdown totals to the spec and checks a sample from every domain/exam before committing:
 
@@ -1175,7 +1175,7 @@ git commit -m "test: certify all 490 gauntlet questions"
 - Consumes: production-like Vite server, complete repository, persisted session API, and all UI components.
 - Produces: `npm run test:e2e` with deterministic desktop/mobile workflows and console-error collection.
 
-- [ ] **Step 1: Write failing Playwright workflows**
+- [x] **Step 1: Write failing Playwright workflows**
 
 Cover:
 
@@ -1187,23 +1187,23 @@ Cover:
 - 360×800, 768×1024, and 1440×900 viewports with no horizontal page overflow or clipped primary controls.
 - Reduced-motion mode and zero uncaught page errors.
 
-- [ ] **Step 2: Run and verify the new browser suite exposes missing integration**
+- [x] **Step 2: Run and verify the new browser suite exposes missing integration**
 
 Run: `npm run test:e2e`
 Expected initially: at least one FAIL until the complete repository is wired into `AppShell` and browser-specific focus/timer behavior is correct.
 
-- [ ] **Step 3: Fix only observed integration and accessibility defects**
+- [x] **Step 3: Fix only observed integration and accessibility defects**
 
 Connect the real repository, session persistence, result completion, and route flow. Preserve the pure interfaces already reviewed; do not move business rules into Playwright-only hooks.
 
-- [ ] **Step 4: Run desktop/mobile E2E plus unit regression**
+- [x] **Step 4: Run desktop/mobile E2E plus unit regression**
 
 Run: `npm run test:e2e`, `npm run test:run`, `npm run typecheck`, and `npm run build`.
 Expected: all PASS; Playwright reports no console/page errors and all viewport assertions pass.
 
-- [ ] **Step 5: Primary visual review and commit**
+- [x] **Step 5: Primary visual review and commit**
 
-Primary agent launches `npm run dev`, visually checks one Reading and Writing item, one Math MC, one Math SPR, review drawer, calculator, results, and both themes at desktop/mobile widths, then commits:
+Primary agent launches `npm run dev` and visually checks one Reading and Writing item, one Math MC, one Math SPR, the review drawer, calculator, and results at desktop/mobile widths. The product currently has one light theme; the dark OS color preference was checked and leaves the layout legible. No separate dark theme was added. Then commit:
 
 ~~~bash
 git add sat-gauntlet
@@ -1213,6 +1213,8 @@ git commit -m "test: cover gauntlet browser workflows"
 ---
 
 ### Task 23: Document, Regress, and Package the Completed Project
+
+**Progress note (2026-12-03):** README, contract test, `preview`/`check` scripts, and final-verification report are complete. Task 22's rerun passed E2E 7/7, typecheck, build, audit, and guard. Task 23's documentation test asserts README requirements and package `check` composition (2/2); `npm run check` passes 530 tests, aggregate audit, build, and protected guard. Clean install passed with zero vulnerabilities. Root regression commands passed 374/374, 602/602, 78/78, and 1,007/1,007; protected diff and whitespace checks are clean. See `.superpowers/sdd/2026-11-24-sat-gauntlet-five-exams/task-23-report.md` for command output details.
 
 **Files:**
 - Create: `sat-gauntlet/README.md`
@@ -1224,20 +1226,20 @@ git commit -m "test: cover gauntlet browser workflows"
 - Consumes: every prior task and the protected-root baseline.
 - Produces: reproducible setup/verification instructions and one final verification report.
 
-- [ ] **Step 1: Write the failing documentation and release checks**
+- [x] **Step 1: Write the failing documentation and release checks**
 
 Add a small test that reads `README.md` and requires: install, dev, test, content audit, E2E, build, preview, storage key, raw-scoring limitation, unofficial disclaimer, and protected-current-project sections. Add `npm run check` assertions for typecheck, unit/component/content tests, full audit, build, and preservation guard.
 
-- [ ] **Step 2: Run and verify missing documentation/check composition fails**
+- [x] **Step 2: Run and verify missing documentation/check composition fails**
 
 Run: `npm run test:run -- src/app/documentation.test.ts` and `npm run check`.
 Expected: FAIL until README and the complete check pipeline exist.
 
-- [ ] **Step 3: Write the README and final verification report**
+- [x] **Step 3: Write the README and final verification report**
 
 Document exact PowerShell commands from a clean checkout. Record dependency versions, exam totals, audit totals, E2E viewports, known limitation that forms are deliberately harder/fixed-route, and no official score conversion.
 
-- [ ] **Step 4: Execute the complete new-and-current regression matrix**
+- [x] **Step 4: Execute the complete new-and-current regression matrix**
 
 From `sat-gauntlet/` run:
 
@@ -1264,7 +1266,7 @@ git diff --check
 
 Expected: new app checks all PASS; current app remains 374/374, 602/602, 78/78, and 1,007/1,007; protected-root diff is empty.
 
-- [ ] **Step 5: Primary final audit and commit**
+- [x] **Step 5: Primary final audit and commit**
 
 Review `dist/` output, `full-audit` totals, Playwright report, final verification report, and `git status`. Then commit:
 
