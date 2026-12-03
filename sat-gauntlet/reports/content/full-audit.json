@@ -1,0 +1,2591 @@
+{
+  "title": "Cross-Exam 490-Item Integrity Audit",
+  "status": "passed",
+  "totals": {
+    "exams": 5,
+    "questions": 490,
+    "uniqueQuestionIds": 490,
+    "readingWriting": 270,
+    "math": 220,
+    "multipleChoice": 435,
+    "studentProducedResponse": 55,
+    "veryHard": 240,
+    "contextualMath": 70,
+    "mathValidatorResults": 220,
+    "schemaValidatedQuestions": 490,
+    "blockingFindings": 0
+  },
+  "thresholds": {
+    "crossExamNearDuplicate": 0.78,
+    "minimumSubstantiveVeryHard": 200,
+    "contextualMath": 70,
+    "maximumAnswerDistributionDifference": 1
+  },
+  "crossExamNearDuplicates": [],
+  "sourceMetadata": {
+    "complete": true,
+    "originalCount": 490,
+    "publicDomainCount": 0,
+    "entries": [
+      {
+        "questionId": "sat11-rw-m1-01",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-02",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-03",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-04",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-05",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-06",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-07",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-08",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-09",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-10",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-11",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-12",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-13",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-14",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-15",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-16",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-17",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-18",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-19",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-20",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-21",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-22",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-23",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-24",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-25",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-26",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m1-27",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-01",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-02",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-03",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-04",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-05",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-06",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-07",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-08",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-09",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-10",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-11",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-12",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-13",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-14",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-15",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-16",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-17",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-18",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-19",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-20",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-21",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-22",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-23",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-24",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-25",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-26",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-rw-m2-27",
+        "kind": "original",
+        "label": "Original synthetic passage; the scenario and details are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-01",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-02",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-03",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-04",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-05",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-06",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-07",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-08",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-09",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-10",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-11",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-12",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-13",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-14",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-15",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-16",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-17",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-18",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-19",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-20",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-21",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m1-22",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-01",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-02",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-03",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-04",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-05",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-06",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-07",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-08",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-09",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-10",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-11",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-12",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-13",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-14",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-15",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-16",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-17",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-18",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-19",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-20",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-21",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat11-math-m2-22",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-01",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-02",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-03",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-04",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-05",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-06",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-07",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-08",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-09",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-10",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-11",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-12",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-13",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-14",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-15",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-16",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-17",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-18",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-19",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-20",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-21",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-22",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-23",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-24",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-25",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-26",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m1-27",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-01",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-02",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-03",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-04",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-05",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-06",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-07",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-08",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-09",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-10",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-11",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-12",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-13",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-14",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-15",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-16",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-17",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-18",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-19",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-20",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-21",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-22",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-23",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-24",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-25",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-26",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-rw-m2-27",
+        "kind": "original",
+        "label": "Original synthetic passage; all people, records, and scenarios are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-01",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-02",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-03",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-04",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-05",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-06",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-07",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-08",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-09",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-10",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-11",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-12",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-13",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-14",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-15",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-16",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-17",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-18",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-19",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-20",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-21",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m1-22",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-01",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-02",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-03",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-04",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-05",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-06",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-07",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-08",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-09",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-10",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-11",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-12",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-13",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-14",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-15",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-16",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-17",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-18",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-19",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-20",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-21",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat12-math-m2-22",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-01",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-02",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-03",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-04",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-05",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-06",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-07",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-08",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-09",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-10",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-11",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-12",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-13",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-14",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-15",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-16",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-17",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-18",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-19",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-20",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-21",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-22",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-23",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-24",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-25",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-26",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m1-27",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-01",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-02",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-03",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-04",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-05",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-06",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-07",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-08",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-09",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-10",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-11",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-12",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-13",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-14",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-15",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-16",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-17",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-18",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-19",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-20",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-21",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-22",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-23",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-24",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-25",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-26",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-rw-m2-27",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; people, records, and events are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-01",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-02",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-03",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-04",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-05",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-06",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-07",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-08",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-09",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-10",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-11",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-12",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-13",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-14",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-15",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-16",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-17",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-18",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-19",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-20",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-21",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m1-22",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-01",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-02",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-03",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-04",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-05",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-06",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-07",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-08",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-09",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-10",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-11",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-12",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-13",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-14",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-15",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-16",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-17",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-18",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-19",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-20",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-21",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat13-math-m2-22",
+        "kind": "original",
+        "label": "Original synthetic math item; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-01",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-02",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-03",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-04",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-05",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-06",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-07",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-08",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-09",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-10",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-11",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-12",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-13",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-14",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-15",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-16",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-17",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-18",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-19",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-20",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-21",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-22",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-23",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-24",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-25",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-26",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m1-27",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-01",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-02",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-03",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-04",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-05",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-06",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-07",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-08",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-09",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-10",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-11",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-12",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-13",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-14",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-15",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-16",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-17",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-18",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-19",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-20",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-21",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-22",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-23",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-24",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-25",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-26",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-rw-m2-27",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-01",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-02",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-03",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-04",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-05",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-06",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-07",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-08",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-09",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-10",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-11",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-12",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-13",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-14",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-15",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-16",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-17",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-18",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-19",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-20",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-21",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m1-22",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-01",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-02",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-03",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-04",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-05",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-06",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-07",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-08",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-09",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-10",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-11",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-12",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-13",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-14",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-15",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-16",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-17",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-18",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-19",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-20",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-21",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat14-math-m2-22",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-01",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-02",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-03",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-04",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-05",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-06",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-07",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-08",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-09",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-10",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-11",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-12",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-13",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-14",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-15",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-16",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-17",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-18",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-19",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-20",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-21",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-22",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-23",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-24",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-25",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-26",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m1-27",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-01",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-02",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-03",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-04",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-05",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-06",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-07",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-08",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-09",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-10",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-11",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-12",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-13",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-14",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-15",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-16",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-17",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-18",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-19",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-20",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-21",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-22",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-23",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-24",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-25",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-26",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-rw-m2-27",
+        "kind": "original",
+        "label": "Original hypothetical passage written for this exam; all people, institutions, and events are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-01",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-02",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-03",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-04",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-05",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-06",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-07",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-08",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-09",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-10",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-11",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-12",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-13",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-14",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-15",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-16",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-17",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-18",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-19",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-20",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-21",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m1-22",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-01",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-02",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-03",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-04",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-05",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-06",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-07",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-08",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-09",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-10",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-11",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-12",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-13",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-14",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-15",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-16",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-17",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-18",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-19",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-20",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-21",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      },
+      {
+        "questionId": "sat15-math-m2-22",
+        "kind": "original",
+        "label": "Original synthetic Math context; values and scenario are invented."
+      }
+    ]
+  },
+  "scoreWordingClaims": [],
+  "examSummaries": [
+    {
+      "examId": 11,
+      "questionCount": 98,
+      "readingWritingCount": 54,
+      "mathCount": 44,
+      "formatCounts": {
+        "mc": 87,
+        "spr": 11
+      },
+      "veryHardCount": 45,
+      "contextualMathCount": 14,
+      "answerDistribution": {
+        "A": 22,
+        "B": 22,
+        "C": 22,
+        "D": 21
+      },
+      "answerPatternViolations": [],
+      "mathValidatorQuestionCount": 44,
+      "mathValidatorFindings": []
+    },
+    {
+      "examId": 12,
+      "questionCount": 98,
+      "readingWritingCount": 54,
+      "mathCount": 44,
+      "formatCounts": {
+        "mc": 87,
+        "spr": 11
+      },
+      "veryHardCount": 55,
+      "contextualMathCount": 14,
+      "answerDistribution": {
+        "A": 21,
+        "B": 22,
+        "C": 22,
+        "D": 22
+      },
+      "answerPatternViolations": [],
+      "mathValidatorQuestionCount": 44,
+      "mathValidatorFindings": []
+    },
+    {
+      "examId": 13,
+      "questionCount": 98,
+      "readingWritingCount": 54,
+      "mathCount": 44,
+      "formatCounts": {
+        "mc": 87,
+        "spr": 11
+      },
+      "veryHardCount": 47,
+      "contextualMathCount": 14,
+      "answerDistribution": {
+        "A": 21,
+        "B": 22,
+        "C": 22,
+        "D": 22
+      },
+      "answerPatternViolations": [],
+      "mathValidatorQuestionCount": 44,
+      "mathValidatorFindings": []
+    },
+    {
+      "examId": 14,
+      "questionCount": 98,
+      "readingWritingCount": 54,
+      "mathCount": 44,
+      "formatCounts": {
+        "mc": 87,
+        "spr": 11
+      },
+      "veryHardCount": 40,
+      "contextualMathCount": 14,
+      "answerDistribution": {
+        "A": 22,
+        "B": 22,
+        "C": 21,
+        "D": 22
+      },
+      "answerPatternViolations": [],
+      "mathValidatorQuestionCount": 44,
+      "mathValidatorFindings": []
+    },
+    {
+      "examId": 15,
+      "questionCount": 98,
+      "readingWritingCount": 54,
+      "mathCount": 44,
+      "formatCounts": {
+        "mc": 87,
+        "spr": 11
+      },
+      "veryHardCount": 53,
+      "contextualMathCount": 14,
+      "answerDistribution": {
+        "A": 21,
+        "B": 22,
+        "C": 22,
+        "D": 22
+      },
+      "answerPatternViolations": [],
+      "mathValidatorQuestionCount": 44,
+      "mathValidatorFindings": []
+    }
+  ],
+  "findings": []
+}

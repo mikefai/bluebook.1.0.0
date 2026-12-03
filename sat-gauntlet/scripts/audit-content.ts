@@ -6,7 +6,7 @@ import {
   findSimilarTextPairs,
   normalizeSimilarityText,
 } from '../src/domain/similarity';
-import type { Exam, ExamId, Question, SectionId } from '../src/domain/types';
+import type { Exam, ExamId, Question, QuestionSource, SectionId } from '../src/domain/types';
 import type { ValidationIssue } from '../src/domain/validation';
 import { createReviewReport } from '../src/content/reviewReport';
 import { MATH_VALIDATORS, verifyMathQuestion } from '../src/content/math/validatorRegistry';
@@ -26,6 +26,357 @@ export interface AuditRunResult {
 
 export interface AuditCliResult extends AuditRunResult {
   readonly reports: Readonly<Record<string, string>>;
+}
+
+interface FullAuditExamSummary {
+  readonly examId: ExamId;
+  readonly questionCount: number;
+  readonly readingWritingCount: number;
+  readonly mathCount: number;
+  readonly formatCounts: Readonly<Record<'mc' | 'spr', number>>;
+  readonly veryHardCount: number;
+  readonly contextualMathCount: number;
+  readonly answerDistribution: Readonly<Record<'A' | 'B' | 'C' | 'D', number>>;
+  readonly answerPatternViolations: readonly string[];
+  readonly mathValidatorQuestionCount: number;
+  readonly mathValidatorFindings: readonly ValidationIssue[];
+}
+
+interface FullAuditReport {
+  readonly title: string;
+  readonly status: 'passed' | 'failed';
+  readonly totals: {
+    readonly exams: number;
+    readonly questions: number;
+    readonly uniqueQuestionIds: number;
+    readonly readingWriting: number;
+    readonly math: number;
+    readonly multipleChoice: number;
+    readonly studentProducedResponse: number;
+    readonly veryHard: number;
+    readonly contextualMath: number;
+    readonly mathValidatorResults: number;
+    readonly schemaValidatedQuestions: number;
+    readonly blockingFindings: number;
+  };
+  readonly thresholds: {
+    readonly crossExamNearDuplicate: number;
+    readonly minimumSubstantiveVeryHard: number;
+    readonly contextualMath: number;
+    readonly maximumAnswerDistributionDifference: number;
+  };
+  readonly crossExamNearDuplicates: readonly {
+    readonly questionIdA: string;
+    readonly questionIdB: string;
+    readonly similarity: number;
+  }[];
+  readonly sourceMetadata: {
+    readonly complete: boolean;
+    readonly originalCount: number;
+    readonly publicDomainCount: number;
+    readonly entries: readonly {
+      readonly questionId: string;
+      readonly kind: string;
+      readonly label: string;
+      readonly url?: string;
+      readonly title?: string;
+      readonly author?: string;
+      readonly publicationYear?: number;
+    }[];
+  };
+  readonly scoreWordingClaims: readonly {
+    readonly examId: ExamId;
+    readonly field: 'exam-title' | 'question-content';
+    readonly questionId?: string;
+    readonly text: string;
+  }[];
+  readonly examSummaries: readonly FullAuditExamSummary[];
+  readonly findings: readonly ValidationIssue[];
+}
+
+function answerDistribution(questions: readonly Question[]): Record<'A' | 'B' | 'C' | 'D', number> {
+  const counts = { A: 0, B: 0, C: 0, D: 0 };
+  for (const question of questions) {
+    if (question.format === 'mc') counts[question.correctAnswer] += 1;
+  }
+  return counts;
+}
+
+function answerPatternViolations(questions: readonly Question[]): string[] {
+  const keys = questions.filter((question) => question.format === 'mc');
+  const violations: string[] = [];
+  for (let index = 0; index < keys.length; index += 1) {
+    let end = index + 1;
+    while (end < keys.length && keys[end]!.correctAnswer === keys[index]!.correctAnswer) end += 1;
+    if (end - index > 2) violations.push(`streak:${keys[index]!.id}`);
+    index = end - 1;
+  }
+  for (let index = 0; index + 7 < keys.length; index += 1) {
+    const repeated = [0, 1, 2, 3].every((offset) => keys[index + offset]!.correctAnswer === keys[index + offset + 4]!.correctAnswer);
+    if (repeated) violations.push(`cycle:${keys[index]!.id}`);
+  }
+  return violations;
+}
+
+function isSchemaValidQuestion(question: unknown): question is Question {
+  return validateQuestion(question).length === 0;
+}
+
+function isWellFormedSource(source: unknown): source is QuestionSource {
+  if (!isRecord(source) || typeof source.label !== 'string' || !source.label.trim()) return false;
+  if (source.kind === 'original') {
+    return source.url === undefined || (typeof source.url === 'string' && Boolean(source.url.trim()));
+  }
+  if (source.kind === 'public-domain') {
+    return typeof source.title === 'string' && Boolean(source.title.trim()) &&
+      typeof source.author === 'string' && Boolean(source.author.trim()) &&
+      Number.isInteger(source.publicationYear) && typeof source.url === 'string' && Boolean(source.url.trim());
+  }
+  return false;
+}
+
+function isCompleteSourceMetadata(question: unknown): boolean {
+  if (!isRecord(question) || !isWellFormedSource(question.source)) return false;
+  const source = question.source;
+  if (source.kind === 'public-domain') {
+    return /^https?:\/\//iu.test(source.url);
+  }
+  if (source.kind !== 'original') return false;
+  return source.url !== undefined
+    ? /^https?:\/\//iu.test(source.url)
+    : /synthetic|fictional|invented|hypothetical|constructed|illustrative/iu.test(source.label);
+}
+
+function sourceMetadataEntry(question: unknown): FullAuditReport['sourceMetadata']['entries'][number] | undefined {
+  if (!isRecord(question) || typeof question.id !== 'string' || !question.id.trim() || !isWellFormedSource(question.source)) {
+    return undefined;
+  }
+  const source = question.source;
+  return {
+    questionId: question.id,
+    kind: source.kind,
+    label: source.label,
+    ...(source.url ? { url: source.url } : {}),
+    ...(source.kind === 'public-domain' ? {
+      title: source.title,
+      author: source.author,
+      publicationYear: source.publicationYear,
+    } : {}),
+  };
+}
+
+function questionCopy(question: Question): string[] {
+  const record = question as unknown as Record<string, unknown>;
+  const fields: unknown[] = [record.stem, record.solution, record.strategy];
+  if (Array.isArray(record.difficultyEvidence)) fields.push(...record.difficultyEvidence);
+  if (record.section === 'reading-writing') fields.push(record.passage);
+  if (record.format === 'mc') {
+    if (isRecord(record.choices)) fields.push(...Object.values(record.choices));
+    if (isRecord(record.distractorRationales)) fields.push(...Object.values(record.distractorRationales));
+  }
+  return fields.filter((value): value is string => typeof value === 'string');
+}
+
+function containsForbiddenScoreWording(text: string): boolean {
+  const explicitClaim = /\b(?:official(?:ly)?\s+(?:sat\s+)?(?:score|scoring|practice\s+(?:test|exam))|(?:sat|scaled)\s+scores?|score\s+of\s+\d{3,4}|predict(?:s|ed|ing)?\s+(?:your\s+)?(?:sat\s+)?score)\b/iu;
+  const numericScoreConversion = /(?=.*\b(?:convert\w*|map\w*|translat\w*|scal\w*)\b)(?=.*\b(?:raw|points?)\b)(?=.*\b(?:score|result|scaled|scale)\b)(?=.*\b\d{3,4}\s*(?:[-–—]|to)\s*\d{3,4}\b)/iu;
+  return explicitClaim.test(text) || numericScoreConversion.test(text);
+}
+
+export function findScoreWordingClaims(exams: readonly Exam[]): FullAuditReport['scoreWordingClaims'] {
+  return exams.flatMap((exam) => {
+    const titleClaims = typeof exam.title === 'string' && containsForbiddenScoreWording(exam.title)
+      ? [{ examId: exam.id, field: 'exam-title' as const, text: exam.title }]
+      : [];
+    const contentClaims = exam.questions.filter(isSchemaValidQuestion).flatMap((question) => questionCopy(question)
+      .filter(containsForbiddenScoreWording)
+      .map((text) => ({ examId: exam.id, field: 'question-content' as const, questionId: question.id, text })));
+    return [...titleClaims, ...contentClaims];
+  });
+}
+
+function fullAuditAggregateFindings(exams: readonly Exam[], result: AuditRunResult): ValidationIssue[] {
+  const rawQuestions = exams.flatMap((exam) => Array.isArray(exam.questions) ? exam.questions as readonly unknown[] : []);
+  const questions = rawQuestions.filter(isSchemaValidQuestion);
+  const math = questions.filter((question) => question.section === 'math');
+  const rwCount = questions.filter((question) => question.section === 'reading-writing').length;
+  const findings: ValidationIssue[] = [...result.issues];
+  const add = (code: string, message: string): void => { findings.push({ code, severity: 'blocking', message }); };
+  const check = (condition: boolean, code: string, message: string): void => { if (!condition) add(code, message); };
+
+  check(exams.length === 5, 'EXAM_COUNT', `The aggregate audit requires five exams; found ${exams.length}.`);
+  check(rawQuestions.length === 490, 'QUESTION_COUNT', `The aggregate audit requires 490 questions; found ${rawQuestions.length}.`);
+  const questionIds = rawQuestions.flatMap((question) => isRecord(question) && typeof question.id === 'string' ? [question.id] : []);
+  check(new Set(questionIds).size === 490, 'UNIQUE_QUESTION_IDS', 'The aggregate audit requires 490 unique question IDs.');
+  check(rwCount === 270, 'SECTION_TOTALS', `The aggregate audit requires 270 Reading and Writing questions; found ${rwCount}.`);
+  check(math.length === 220, 'SECTION_TOTALS', `The aggregate audit requires 220 Math questions; found ${math.length}.`);
+  const multipleChoice = questions.filter((question) => question.format === 'mc').length;
+  const spr = questions.filter((question) => question.format === 'spr').length;
+  check(multipleChoice === 435 && spr === 55, 'FORMAT_TOTALS', `The aggregate audit requires 435 MC and 55 SPR questions; found ${multipleChoice} MC and ${spr} SPR.`);
+  const veryHard = questions.filter((question) => question.difficulty === 'very-hard');
+  const substantiveVeryHard = veryHard.filter((question) => question.difficultyEvidence.length >= 2).length;
+  check(substantiveVeryHard >= 200, 'VERY_HARD_TOTAL', `The aggregate audit requires at least 200 substantive Very Hard items; found ${substantiveVeryHard}.`);
+  const contextualMath = math.filter((question) => question.isContextual).length;
+  check(contextualMath === 70, 'CONTEXTUAL_MATH_TOTAL', `The aggregate audit requires exactly 70 contextual Math items; found ${contextualMath}.`);
+  const crossExamDuplicates = findNearDuplicates(questions, 0.78).filter((finding) => {
+    const first = questions.find((question) => question.id === finding.questionIdA);
+    const second = questions.find((question) => question.id === finding.questionIdB);
+    return first !== undefined && second !== undefined && first.examId !== second.examId;
+  });
+  for (const duplicate of crossExamDuplicates) {
+    findings.push({ code: 'CROSS_EXAM_NEAR_DUPLICATE', severity: 'blocking', questionId: duplicate.questionIdB, message: duplicate.message });
+  }
+  const invalidSchemaCount = rawQuestions.filter((question) => !isSchemaValidQuestion(question)).length;
+  check(invalidSchemaCount === 0, 'SCHEMA_VALIDATION', `${invalidSchemaCount} questions failed schema validation.`);
+  const sourceMetadataDefects = rawQuestions.filter((question) => !isCompleteSourceMetadata(question)).length;
+  const sourceMetadataComplete = rawQuestions.length > 0 && sourceMetadataDefects === 0;
+  check(sourceMetadataComplete, 'SOURCE_METADATA', rawQuestions.length === 0
+    ? 'Source metadata cannot be verified because no questions were loaded.'
+    : `${sourceMetadataDefects} question${sourceMetadataDefects === 1 ? '' : 's'} ${sourceMetadataDefects === 1 ? 'has' : 'have'} incomplete or invalid source metadata.`);
+
+  for (const exam of exams) {
+    const validExamQuestions = Array.isArray(exam.questions) ? exam.questions.filter(isSchemaValidQuestion) : [];
+    if (validExamQuestions.length === 0) continue;
+    const distribution = answerDistribution(validExamQuestions);
+    const values = Object.values(distribution);
+    check(Math.max(...values) - Math.min(...values) <= 1, 'ANSWER_DISTRIBUTION', `Exam ${exam.id} answer counts must differ by no more than one.`);
+    const patterns = answerPatternViolations(validExamQuestions);
+    for (const pattern of patterns) {
+      findings.push({ code: 'ANSWER_PATTERN', severity: 'blocking', message: `Exam ${exam.id} has an answer-key ${pattern.replace(':', ' at ')} violation.` });
+    }
+  }
+
+  for (const claim of findScoreWordingClaims(exams)) {
+    findings.push({
+      code: 'UNOFFICIAL_SCORE_CLAIM',
+      severity: 'blocking',
+      ...(claim.questionId ? { questionId: claim.questionId } : {}),
+      message: `Exam ${claim.examId} ${claim.field}${claim.questionId ? ` (${claim.questionId})` : ''} contains prohibited score wording: ${claim.text}`,
+    });
+  }
+  return stableIssues(findings);
+}
+
+/** Create stable machine-readable and human-readable all-exam audit reports. */
+export function createFullAuditReports(exams: readonly Exam[], result: AuditRunResult): Readonly<Record<string, string>> {
+  const rawQuestions = exams.flatMap((exam) => Array.isArray(exam.questions) ? exam.questions as readonly unknown[] : []);
+  const questions = rawQuestions.filter(isSchemaValidQuestion);
+  const mathQuestions = questions.filter((question) => question.section === 'math');
+  const rwCount = questions.filter((question) => question.section === 'reading-writing').length;
+  const crossExamNearDuplicates = findNearDuplicates(questions, 0.78)
+    .filter((finding) => {
+      const left = questions.find((question) => question.id === finding.questionIdA);
+      const right = questions.find((question) => question.id === finding.questionIdB);
+      return left !== undefined && right !== undefined && left.examId !== right.examId;
+    })
+    .map(({ questionIdA, questionIdB, similarity }) => ({ questionIdA, questionIdB, similarity }));
+  const sourceEntries = rawQuestions.flatMap((question) => {
+    const entry = sourceMetadataEntry(question);
+    return entry ? [entry] : [];
+  });
+  const scoreClaims = findScoreWordingClaims(exams);
+  const examSummaries = exams.map((exam): FullAuditExamSummary => {
+    const examQuestions = Array.isArray(exam.questions) ? exam.questions.filter(isSchemaValidQuestion) : [];
+    const examMath = examQuestions.filter((question) => question.section === 'math');
+    const validatorFindings = examMath.flatMap((question) => verifyMathQuestion(question, MATH_VALIDATORS));
+    return {
+      examId: exam.id,
+      questionCount: exam.questions.length,
+      readingWritingCount: examQuestions.filter((question) => question.section === 'reading-writing').length,
+      mathCount: examMath.length,
+      formatCounts: {
+        mc: examQuestions.filter((question) => question.format === 'mc').length,
+        spr: examQuestions.filter((question) => question.format === 'spr').length,
+      },
+      veryHardCount: examQuestions.filter((question) => question.difficulty === 'very-hard').length,
+      contextualMathCount: examMath.filter((question) => question.isContextual).length,
+      answerDistribution: answerDistribution(examQuestions),
+      answerPatternViolations: answerPatternViolations(examQuestions),
+      mathValidatorQuestionCount: examMath.length,
+      mathValidatorFindings: validatorFindings,
+    };
+  });
+  const findings = fullAuditAggregateFindings(exams, result);
+  const blockingFindings = findings.filter((finding) => finding.severity === 'blocking').length;
+  const metadataComplete = rawQuestions.length > 0 && sourceEntries.length === rawQuestions.length && rawQuestions.every(isCompleteSourceMetadata);
+  const report: FullAuditReport = {
+    title: 'Cross-Exam 490-Item Integrity Audit',
+    status: blockingFindings === 0 ? 'passed' : 'failed',
+    totals: {
+      exams: exams.length,
+      questions: rawQuestions.length,
+      uniqueQuestionIds: new Set(rawQuestions.flatMap((question) => isRecord(question) && typeof question.id === 'string' ? [question.id] : [])).size,
+      readingWriting: rwCount,
+      math: mathQuestions.length,
+      multipleChoice: questions.filter((question) => question.format === 'mc').length,
+      studentProducedResponse: questions.filter((question) => question.format === 'spr').length,
+      veryHard: questions.filter((question) => question.difficulty === 'very-hard').length,
+      contextualMath: mathQuestions.filter((question) => question.isContextual).length,
+      mathValidatorResults: mathQuestions.length,
+      schemaValidatedQuestions: questions.length,
+      blockingFindings,
+    },
+    thresholds: {
+      crossExamNearDuplicate: 0.78,
+      minimumSubstantiveVeryHard: 200,
+      contextualMath: 70,
+      maximumAnswerDistributionDifference: 1,
+    },
+    crossExamNearDuplicates,
+    sourceMetadata: {
+      complete: metadataComplete,
+      originalCount: sourceEntries.filter((source) => source.kind === 'original').length,
+      publicDomainCount: sourceEntries.filter((source) => source.kind === 'public-domain').length,
+      entries: sourceEntries,
+    },
+    scoreWordingClaims: scoreClaims,
+    examSummaries,
+    findings,
+  };
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  const markdown = [
+    `# ${report.title}`,
+    '',
+    `Status: **${report.status.toUpperCase()}**`,
+    '',
+    '## Aggregate totals',
+    '',
+    '| Measure | Result |',
+    '| --- | ---: |',
+    `| Exams | ${report.totals.exams} |`,
+    `| Questions / unique IDs | ${report.totals.questions} / ${report.totals.uniqueQuestionIds} |`,
+    `| Reading and Writing / Math | ${report.totals.readingWriting} / ${report.totals.math} |`,
+    `| Multiple choice / student produced response | ${report.totals.multipleChoice} / ${report.totals.studentProducedResponse} |`,
+    `| Substantive Very Hard items | ${report.totals.veryHard} (minimum ${report.thresholds.minimumSubstantiveVeryHard}) |`,
+    `| Contextual Math items | ${report.totals.contextualMath} (required ${report.thresholds.contextualMath}) |`,
+    `| Math validator results | ${report.totals.mathValidatorResults}; findings ${examSummaries.flatMap((exam) => exam.mathValidatorFindings).length} |`,
+    `| Schema-valid questions | ${report.totals.schemaValidatedQuestions} / ${report.totals.questions} |`,
+    `| Blocking findings | ${report.totals.blockingFindings} |`,
+    `| Cross-exam near duplicates at ${report.thresholds.crossExamNearDuplicate.toFixed(2)} | ${report.crossExamNearDuplicates.length} |`,
+    `| Source metadata complete | ${report.sourceMetadata.complete ? 'yes' : 'no'} (${report.sourceMetadata.originalCount} original, ${report.sourceMetadata.publicDomainCount} public domain) |`,
+    `| Official/scaled-score wording claims | ${report.scoreWordingClaims.length} |`,
+    '',
+    '## Per-exam checks',
+    '',
+    '| Exam | Questions | R&W | Math | MC / SPR | Very Hard | Contextual Math | Keys A / B / C / D | Key-pattern issues | Math validator results / findings |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |',
+    ...examSummaries.map((exam) => `| ${exam.examId} | ${exam.questionCount} | ${exam.readingWritingCount} | ${exam.mathCount} | ${exam.formatCounts.mc} / ${exam.formatCounts.spr} | ${exam.veryHardCount} | ${exam.contextualMathCount} | ${exam.answerDistribution.A} / ${exam.answerDistribution.B} / ${exam.answerDistribution.C} / ${exam.answerDistribution.D} | ${exam.answerPatternViolations.length} | ${exam.mathValidatorQuestionCount} / ${exam.mathValidatorFindings.length} |`),
+    '',
+    '## Findings',
+    '',
+    ...(report.findings.length === 0 ? ['No findings.'] : report.findings.map((finding) => `- **${finding.severity} ${finding.code}**${finding.questionId ? ` (${finding.questionId})` : ''}: ${finding.message}`)),
+    '',
+    '## Source metadata',
+    '',
+    '| Question | Kind | Label | Citation |',
+    '| --- | --- | --- | --- |',
+    ...report.sourceMetadata.entries.map((source) => `| ${source.questionId} | ${source.kind} | ${source.label.replaceAll('|', '\\|')} | ${source.kind === 'public-domain' ? `${source.author}, *${source.title}* (${source.publicationYear}) — ${source.url}` : source.url ?? 'No URL; source is identified as synthetic'} |`),
+    '',
+  ].join('\n');
+  return Object.freeze({
+    'reports/content/full-audit.json': json,
+    'reports/content/full-audit.md': markdown,
+  });
 }
 
 export type AuditModuleLoader = (specifier: string) => Promise<unknown>;
@@ -433,6 +784,15 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
     return { exitCode: 1, output: `Unable to load audit content: ${message}`, issues: [], reports: {} };
   }
   const result = runAudit(exams);
+  const aggregateIssues = options.all ? fullAuditAggregateFindings(exams, result) : result.issues;
+  const blockingCount = aggregateIssues.filter((issue) => issue.severity === 'blocking').length;
+  const finalResult: AuditRunResult = options.all
+    ? {
+        exitCode: blockingCount === 0 ? 0 : 1,
+        output: `Loaded exams: ${exams.length}\n${blockingCount === 0 ? 'All loaded exams pass the blocking content audit.' : `${blockingCount} blocking content findings.`}`,
+        issues: aggregateIssues,
+      }
+    : result;
   const reports: Record<string, string> = {};
   if (options.writeReport && exams.length > 0) {
     const localIssues = new Map<ExamId, ValidationIssue[]>();
@@ -472,8 +832,14 @@ export async function runAuditCli(argv: readonly string[], loadModule: AuditModu
       const file = options.all ? `reports/content/exam-${exam.id}.md` : reportFileName(options)!;
       reports[file] = createReviewReport(exam, stableIssues(examIssues));
     }
+    if (options.all) Object.assign(reports, createFullAuditReports(exams, finalResult));
   } else if (options.writeReport && exams.length === 0) {
-    reports['reports/content/full-audit.md'] = '# Content audit\n\nLoaded exams: 0\nNo exam content has been authored yet; audit completion is pending.\n';
+    if (options.all) {
+      Object.assign(reports, createFullAuditReports(exams, finalResult));
+    } else {
+      reports['reports/content/full-audit.md'] = '# Content audit\n\nLoaded exams: 0\nNo exam content has been authored yet; audit completion is pending.\n';
+      reports['reports/content/full-audit.json'] = `${JSON.stringify({ title: 'Cross-Exam 490-Item Integrity Audit', status: 'pending', totals: { exams: 0, questions: 0 }, findings: [] }, null, 2)}\n`;
+    }
   }
-  return { ...result, reports };
+  return { ...finalResult, reports };
 }

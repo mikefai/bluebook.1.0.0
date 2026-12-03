@@ -6,6 +6,7 @@ import {
   runAuditCli,
 } from '../../scripts/audit-content';
 import { validExam } from '../test/fixtures';
+import { EXAMS } from './exams';
 import { MATH_VALIDATORS } from './math/validatorRegistry';
 import type { MathValidator } from './math/validatorRegistry';
 import { tokenTrigramJaccard } from '../domain/similarity';
@@ -77,6 +78,134 @@ function independentlySolvableMathQuestions(exam: Exam = validExam()): MathQuest
 }
 
 describe('content audit CLI result semantics', () => {
+  it('fails the all-exam CLI for aggregate-only score-conversion claims', async () => {
+    const exams = EXAMS.map((exam) => exam.id === 11
+      ? {
+          ...exam,
+          questions: exam.questions.map((question, index) => index === 0
+            ? { ...question, solution: `${question.solution} This test converts raw points to a 400–1600 result.` }
+            : question),
+        }
+      : exam);
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: exams }));
+    const fullReport = result.reports['reports/content/full-audit.md']!;
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('1 blocking content findings.');
+    expect(result.output).not.toContain('All loaded exams pass');
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'UNOFFICIAL_SCORE_CLAIM', questionId: exams[0]!.questions[0]!.id }),
+    ]));
+    expect(fullReport).toContain('UNOFFICIAL_SCORE_CLAIM');
+    expect(fullReport).not.toContain('No findings.');
+    const fullJson = JSON.parse(result.reports['reports/content/full-audit.json']!) as {
+      status: string;
+      findings: readonly { code: string; questionId?: string }[];
+    };
+    expect(fullJson.status).toBe('failed');
+    expect(fullJson.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'UNOFFICIAL_SCORE_CLAIM', questionId: exams[0]!.questions[0]!.id }),
+    ]));
+  });
+
+  it('reports empty all-exam audits as failed in the CLI result and JSON report', async () => {
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: [] }));
+    const json = JSON.parse(result.reports['reports/content/full-audit.json']!) as {
+      status: string;
+      findings: readonly { code: string; severity: string }[];
+    };
+    const markdown = result.reports['reports/content/full-audit.md']!;
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('Loaded exams: 0');
+    expect(result.output).toMatch(/\d+ blocking content findings/);
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'EXAM_COUNT', severity: 'blocking' }),
+    ]));
+    expect(json.status).toBe('failed');
+    expect(json.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'EXAM_COUNT', severity: 'blocking' }),
+      expect.objectContaining({ code: 'SOURCE_METADATA', severity: 'blocking' }),
+    ]));
+    expect(markdown).toContain('Status: **FAILED**');
+    expect(markdown).toContain('EXAM_COUNT');
+    expect(markdown).not.toContain('pending');
+    expect(markdown).not.toContain('No findings.');
+  });
+
+  it('reports schema-invalid all-exam questions without crashing the aggregate CLI', async () => {
+    const exams = EXAMS.map((exam) => exam.id === 11
+      ? {
+          ...exam,
+          questions: exam.questions.map((question, index) => {
+            if (index === 0) {
+              const { source: _source, ...withoutSource } = question;
+              return withoutSource;
+            }
+            if (index === 1) return { ...question, difficultyEvidence: undefined };
+            return question;
+          }),
+        } as unknown as Exam
+      : exam);
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: exams }));
+    const json = JSON.parse(result.reports['reports/content/full-audit.json']!) as {
+      status: string;
+      findings: readonly { code: string; questionId?: string }[];
+    };
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('blocking content findings');
+    expect(result.issues.map((issue) => issue.code)).toContain('INVALID_SOURCE');
+    expect(result.issues.map((issue) => issue.code)).toContain('INVALID_DIFFICULTY_EVIDENCE');
+    expect(result.issues.find((issue) => issue.code === 'SOURCE_METADATA')?.message)
+      .toBe('1 question has incomplete or invalid source metadata.');
+    expect(json.status).toBe('failed');
+    expect(json.findings.map((finding) => finding.code)).toContain('INVALID_SOURCE');
+    expect(json.findings.map((finding) => finding.code)).toContain('INVALID_DIFFICULTY_EVIDENCE');
+  });
+
+  it('counts only recognized source kinds while retaining source rows for evidence-invalid items', async () => {
+    let unknownKindQuestionId = '';
+    let evidenceInvalidQuestionId = '';
+    const exams = EXAMS.map((exam) => exam.id === 11
+      ? {
+          ...exam,
+          questions: exam.questions.map((question, index) => {
+            if (index === 0) {
+              unknownKindQuestionId = question.id;
+              return { ...question, source: { kind: 'unrecognized', label: 'Unknown source kind' } };
+            }
+            if (index === 1) {
+              evidenceInvalidQuestionId = question.id;
+              return { ...question, difficultyEvidence: undefined };
+            }
+            return question;
+          }),
+        } as unknown as Exam
+      : exam);
+    const result = await runAuditCli(['--all', '--write-report'], async () => ({ EXAMS: exams }));
+    const json = JSON.parse(result.reports['reports/content/full-audit.json']!) as {
+      status: string;
+      sourceMetadata: {
+        complete: boolean;
+        originalCount: number;
+        publicDomainCount: number;
+        entries: readonly { questionId: string; kind: string }[];
+      };
+    };
+
+    expect(result.exitCode).toBe(1);
+    expect(result.issues.map((issue) => issue.code)).toContain('INVALID_SOURCE');
+    expect(json.status).toBe('failed');
+    expect(json.sourceMetadata.complete).toBe(false);
+    expect(json.sourceMetadata.entries).toHaveLength(489);
+    expect(json.sourceMetadata.originalCount + json.sourceMetadata.publicDomainCount).toBe(489);
+    expect(json.sourceMetadata.entries.map((entry) => entry.questionId)).not.toContain(unknownKindQuestionId);
+    expect(json.sourceMetadata.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ questionId: evidenceInvalidQuestionId, kind: 'original' }),
+    ]));
+  });
+
   it.each([
     [['--all'], { all: true, writeReport: false }],
     [['--exam', '11'], { all: false, examId: 11, writeReport: false }],
