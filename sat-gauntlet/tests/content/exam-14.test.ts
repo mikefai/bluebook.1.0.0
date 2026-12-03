@@ -56,7 +56,7 @@ describe('Exam 14 Math content contract', () => {
     expect(Object.keys(EXAM_14_MATH_VALIDATORS).sort()).toEqual([...validatorIds].sort());
     expect(validatorIds.every((id) => MATH_VALIDATORS.has(id))).toBe(true);
     expect(EXAMS).toContain(EXAM_14);
-    expect(repository.list().map((summary) => summary.id)).toEqual([11, 12, 13, 14]);
+    expect(repository.list().map((summary) => summary.id)).toEqual([11, 12, 13, 14, 15]);
     expect(repository.get(14)).toEqual(EXAM_14);
     expect(repository.get(14)?.questions).toHaveLength(98);
   });

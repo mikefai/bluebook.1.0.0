@@ -933,7 +933,7 @@ git commit -m "content: add and verify exam 13 math"
 - Consumes: shared Reading and Writing assertion and audit interfaces.
 - Produces: `EXAM_14_RW_MODULE_1` and `EXAM_14_RW_MODULE_2`.
 
-- [ ] **Step 1: Write the failing section and uniqueness assertions**
+- [x] **Step 1: Write the failing section and uniqueness assertions**
 
 ~~~ts
 assertReadingWritingSection(14, m1, m2);
@@ -942,21 +942,21 @@ expect(all.filter(isVeryHard).length).toBeGreaterThanOrEqual(22);
 expect(findNearDuplicates([...priorRw, ...all], 0.78)).toEqual([]);
 ~~~
 
-- [ ] **Step 2: Run and verify missing Exam 14 modules fail**
+- [x] **Step 2: Run and verify missing Exam 14 modules fail**
 
 Run: `npm run test:run -- tests/content/exam-14-reading-writing.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Author 54 original items**
+- [x] **Step 3: Author 54 original items**
 
 Use `sat14-rw-*` IDs. Emphasize multi-clause Standard English Conventions, rhetorical synthesis with competing relevant facts, transition logic, and purpose/structure distinctions.
 
-- [ ] **Step 4: Audit against Exams 11–13**
+- [x] **Step 4: Audit against Exams 11–13**
 
 Run: `npm run test:run -- tests/content/exam-14-reading-writing.test.ts` and `npm run audit:content -- --exam 14 --section reading-writing --write-report`.
 Expected: PASS with zero blocking findings.
 
-- [ ] **Step 5: Primary item review and commit**
+- [x] **Step 5: Primary item review and commit**
 
 ~~~bash
 git add sat-gauntlet/src/content/exams/14/readingWritingModule*.ts sat-gauntlet/tests/content/exam-14-reading-writing.test.ts sat-gauntlet/reports/content/exam-14-reading-writing.md
@@ -981,7 +981,7 @@ git commit -m "content: add exam 14 reading and writing"
 - Consumes: shared Math verification and assembly interfaces.
 - Produces: `EXAM_14_MATH_MODULE_1`, `EXAM_14_MATH_MODULE_2`, `exam14.*` validators, and `EXAM_14`.
 
-- [ ] **Step 1: Write the failing Math/form assertions**
+- [x] **Step 1: Write the failing Math/form assertions**
 
 ~~~ts
 assertMathSection(14, m1, m2, registry);
@@ -990,21 +990,21 @@ expect(validateExam(EXAM_14).blocking).toEqual([]);
 expect(sortedAnswerCounts(EXAM_14)).toEqual([21, 22, 22, 22]);
 ~~~
 
-- [ ] **Step 2: Run and verify absent data/validators fail**
+- [x] **Step 2: Run and verify absent data/validators fail**
 
 Run: `npm run test:run -- tests/content/exam-14.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Author and register 44 advanced Math items**
+- [x] **Step 3: Author and register 44 advanced Math items**
 
 Use `sat14-math-*` IDs. Emphasize mixed function modeling, parameterized systems, equivalent rational expressions with restrictions, compounded units, and geometry/trigonometry synthesis.
 
-- [ ] **Step 4: Solve and audit**
+- [x] **Step 4: Solve and audit**
 
 Run: `npm run test:run -- tests/content/exam-14.test.ts` and `npm run audit:content -- --exam 14 --write-report`.
 Expected: PASS with exact quotas and 44/44 validator matches.
 
-- [ ] **Step 5: Primary proof review and commit**
+- [x] **Step 5: Primary proof review and commit**
 
 ~~~bash
 git add sat-gauntlet/src/content/exams/14 sat-gauntlet/src/content/math/validators/exam14.ts sat-gauntlet/src/content/math/validatorRegistry.ts sat-gauntlet/src/content/exams/index.ts sat-gauntlet/tests/content/exam-14.test.ts sat-gauntlet/reports/content/exam-14-math.md
@@ -1025,7 +1025,7 @@ git commit -m "content: add and verify exam 14 math"
 - Consumes: shared Reading and Writing assertion and audit interfaces.
 - Produces: `EXAM_15_RW_MODULE_1` and `EXAM_15_RW_MODULE_2`.
 
-- [ ] **Step 1: Write the failing capstone section gate**
+- [x] **Step 1: Write the failing capstone section gate**
 
 ~~~ts
 assertReadingWritingSection(15, m1, m2);
@@ -1034,21 +1034,21 @@ expect(validateSources(all).blocking).toEqual([]);
 expect(findNearDuplicates([...priorRw, ...all], 0.78)).toEqual([]);
 ~~~
 
-- [ ] **Step 2: Run and verify missing capstone modules fail**
+- [x] **Step 2: Run and verify missing capstone modules fail**
 
 Run: `npm run test:run -- tests/content/exam-15-reading-writing.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Author 54 original capstone items**
+- [x] **Step 3: Author 54 original capstone items**
 
 Use `sat15-rw-*` IDs. Balance all prior challenge patterns but use new topics, new target vocabulary, new evidence structures, and the closest defensible distractors of the five forms.
 
-- [ ] **Step 4: Audit against all prior Reading and Writing content**
+- [x] **Step 4: Audit against all prior Reading and Writing content**
 
 Run: `npm run test:run -- tests/content/exam-15-reading-writing.test.ts` and `npm run audit:content -- --exam 15 --section reading-writing --write-report`.
 Expected: PASS with exact quotas and zero blocking findings.
 
-- [ ] **Step 5: Primary item review and commit**
+- [x] **Step 5: Primary item review and commit**
 
 ~~~bash
 git add sat-gauntlet/src/content/exams/15/readingWritingModule*.ts sat-gauntlet/tests/content/exam-15-reading-writing.test.ts sat-gauntlet/reports/content/exam-15-reading-writing.md
@@ -1073,7 +1073,7 @@ git commit -m "content: add exam 15 reading and writing"
 - Consumes: shared Math verification and assembly interfaces.
 - Produces: `EXAM_15_MATH_MODULE_1`, `EXAM_15_MATH_MODULE_2`, `exam15.*` validators, and `EXAM_15`; the real repository now contains all five exams.
 
-- [ ] **Step 1: Write the failing capstone Math/form assertions**
+- [x] **Step 1: Write the failing capstone Math/form assertions**
 
 ~~~ts
 assertMathSection(15, m1, m2, registry);
@@ -1083,21 +1083,21 @@ expect(sortedAnswerCounts(EXAM_15)).toEqual([21, 22, 22, 22]);
 expect(repository.list().map(x => x.id)).toEqual([11, 12, 13, 14, 15]);
 ~~~
 
-- [ ] **Step 2: Run and verify missing capstone files fail**
+- [x] **Step 2: Run and verify missing capstone files fail**
 
 Run: `npm run test:run -- tests/content/exam-15.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Author and register 44 capstone Math items**
+- [x] **Step 3: Author and register 44 capstone Math items**
 
 Use `sat15-math-*` IDs. Use new parameter structures and contexts while combining the most demanding algebra, advanced math, data reasoning, and geometry/trigonometry skills from the prior forms.
 
-- [ ] **Step 4: Solve, assemble, and audit**
+- [x] **Step 4: Solve, assemble, and audit**
 
 Run: `npm run test:run -- tests/content/exam-15.test.ts` and `npm run audit:content -- --exam 15 --write-report`.
 Expected: PASS with 44 validator matches, 98 valid items, and all five repository IDs available.
 
-- [ ] **Step 5: Primary proof review and commit**
+- [x] **Step 5: Primary proof review and commit**
 
 ~~~bash
 git add sat-gauntlet/src/content/exams/15 sat-gauntlet/src/content/math/validators/exam15.ts sat-gauntlet/src/content/math/validatorRegistry.ts sat-gauntlet/src/content/exams/index.ts sat-gauntlet/tests/content/exam-15.test.ts sat-gauntlet/reports/content/exam-15-math.md
