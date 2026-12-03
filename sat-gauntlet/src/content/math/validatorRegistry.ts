@@ -7,6 +7,7 @@ import { DATA_ANALYSIS_VALIDATORS } from './validators/dataAnalysis';
 import { EXAM_11_MATH_VALIDATORS } from './validators/exam11';
 import { EXAM_12_MATH_VALIDATORS } from './validators/exam12';
 import { EXAM_13_MATH_VALIDATORS } from './validators/exam13';
+import { EXAM_14_MATH_VALIDATORS } from './validators/exam14';
 import { GEOMETRY_VALIDATORS } from './validators/geometry';
 import type { ValidationIssue } from '../../domain/validation';
 
@@ -47,6 +48,7 @@ export const MATH_VALIDATORS: ValidatorRegistry = registerMathValidators([
   ...Object.entries(EXAM_11_MATH_VALIDATORS),
   ...Object.entries(EXAM_12_MATH_VALIDATORS),
   ...Object.entries(EXAM_13_MATH_VALIDATORS),
+  ...Object.entries(EXAM_14_MATH_VALIDATORS),
 ]);
 
 function blockingIssue(code: string, message: string, questionId?: string): ValidationIssue {
